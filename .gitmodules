@@ -1,0 +1,4 @@
+[submodule "libs/Doxygen/source"]
+	path = libs/Doxygen/source
+	url = https://github.com/winyunq/doxygen.git
+	branch = ue5

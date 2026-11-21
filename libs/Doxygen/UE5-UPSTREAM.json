@@ -1,8 +1,13 @@
 {
-  "repository": "https://github.com/doxygen/doxygen",
-  "tag": "Release_1_18_0",
-  "commit": "8e760943e5d9581a444cf327f43a0b4d20d29482",
-  "source_archive": "https://codeload.github.com/doxygen/doxygen/zip/8e760943e5d9581a444cf327f43a0b4d20d29482",
+  "repository": "https://github.com/winyunq/doxygen",
+  "branch": "ue5",
+  "commit": "8f8866b0fa5d9a8d1b9cecf5922cf23863e24c81",
+  "source_archive": "https://codeload.github.com/winyunq/doxygen/zip/8f8866b0fa5d9a8d1b9cecf5922cf23863e24c81",
+  "upstream": {
+    "repository": "https://github.com/doxygen/doxygen",
+    "tag": "Release_1_18_0",
+    "commit": "8e760943e5d9581a444cf327f43a0b4d20d29482"
+  },
   "configuration": "UNREAL_ENGINE_SUPPORT",
   "changes": [
     "src/config.xml",
