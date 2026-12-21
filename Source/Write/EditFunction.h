@@ -27,9 +27,7 @@ std::string EditFunctionSignature(std::string_view symbol, std::string_view sign
 /// @see ReadDefinition
 /// @see EditFunctionSignature
 /// @code{.cpp}
-/// std::string res = EditFunctionBody("MyClass::Reset", "{
-    Value = 0;
-}");
+/// std::string res = EditFunctionBody("MyClass::Reset", "{ Value = 0; }");
 /// @endcode
 std::string EditFunctionBody(std::string_view symbol, std::string_view body);
 

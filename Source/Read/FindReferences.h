@@ -1,3 +1,6 @@
+/// @file
+/// @brief C++ 符号引用查询接口头文件。
+/// @details 对外提供纯字符串入参、JSON 字符串返回的符号使用点查询能力，用于判断符号是否被使用及定位全部引用位置。
 #pragma once
 
 #include <string>

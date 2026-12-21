@@ -4,6 +4,7 @@
 
 #include <json.hpp>
 #include <memory>
+#include <optional>
 #include <pugixml.hpp>
 #include <string>
 #include <string_view>
@@ -85,6 +86,8 @@ struct SymbolDeletion
 // Read internal helpers
 std::vector<Symbol> FindSymbols(std::string_view name);
 Symbol SelectSymbol(std::string_view name);
+std::optional<Symbol> FindFileSymbol(std::string_view target);
+Symbol SelectDocumentTarget(std::string_view target);
 SourceLocation DeclarationLocation(const Symbol& symbol);
 std::vector<nlohmann::json> ReadCppDeclarations(const fs::path& unit, const std::string& name,
                                                 const std::string* replacement = nullptr);

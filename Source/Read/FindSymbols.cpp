@@ -84,6 +84,49 @@ Symbol SelectSymbol(std::string_view name)
         throw std::runtime_error("Ambiguous C++ symbol. Select a qualified signature or index ID.");
     return std::move(symbols.front());
 }
+
+std::optional<Symbol> FindFileSymbol(std::string_view target)
+{
+    if (target.empty())
+        return std::nullopt;
+    const auto& project = ActiveProject();
+    const auto& index = ActiveIndex();
+    const auto listing = Load(index / "index.xml");
+    std::string normalized(target);
+    for (auto& ch : normalized)
+        if (ch == '\\')
+            ch = '/';
+    std::vector<Symbol> matches;
+    for (auto compound : listing->child("doxygenindex").children("compound"))
+    {
+        if (std::string_view(compound.attribute("kind").value()) != "file")
+            continue;
+        const std::string ref = compound.attribute("refid").value();
+        const std::string fileName = compound.child_value("name");
+        const auto document = Load(index / (ref + ".xml"));
+        const auto definition = document->child("doxygen").child("compounddef");
+        const auto rawPath = definition.child("location").attribute("file").value();
+        if (!rawPath || !*rawPath)
+            continue;
+        const auto resolved = project.Resolve(fs::u8path(rawPath));
+        const auto relative = resolved.lexically_relative(project.Root).generic_u8string();
+        if (normalized == ref || normalized == fileName || normalized == relative ||
+            resolved == fs::weakly_canonical(project.Root / fs::u8path(normalized)))
+            matches.push_back({ref, relative, "file", relative, document, definition});
+    }
+    if (matches.empty())
+        return std::nullopt;
+    if (matches.size() > 1)
+        throw std::runtime_error("Ambiguous file target; specify the project-relative path: " + std::string(target));
+    return std::move(matches.front());
+}
+
+Symbol SelectDocumentTarget(std::string_view target)
+{
+    if (auto file = FindFileSymbol(target))
+        return std::move(*file);
+    return SelectSymbol(target);
+}
 }
 
 namespace WinyunqCodeSytle

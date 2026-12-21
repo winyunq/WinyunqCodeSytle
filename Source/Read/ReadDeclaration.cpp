@@ -27,9 +27,43 @@ SourceLocation DeclarationLocation(const Symbol& symbol)
     const auto declared = location.attribute("declfile");
     const auto file = declared && *declared.value() ? declared : location.attribute("file");
     const auto line = (file == declared ? location.attribute("declline") : location.attribute("line")).as_uint();
-    if (!file || line == 0)
+    if (!file)
         throw std::runtime_error("Doxygen has no source location for " + symbol.Name);
-    return {project.Resolve(fs::u8path(file.value())), line};
+    const auto resolved = project.Resolve(fs::u8path(file.value()));
+    if (symbol.Kind == "file")
+    {
+        const auto bytes = ReadBytes(resolved);
+        std::istringstream stream(bytes);
+        unsigned current = 0;
+        bool inBlock = false;
+        for (std::string row; std::getline(stream, row); )
+        {
+            ++current;
+            const auto pos = row.find_first_not_of(" \t\r");
+            if (pos == std::string::npos)
+                continue;
+            const auto rest = std::string_view(row).substr(pos);
+            if (inBlock)
+            {
+                if (rest.find("*/") != std::string_view::npos)
+                    inBlock = false;
+                continue;
+            }
+            if (rest.rfind("///", 0) == 0)
+                continue;
+            if (rest.rfind("/**", 0) == 0 || rest.rfind("/*!", 0) == 0)
+            {
+                if (rest.find("*/", 2) == std::string_view::npos)
+                    inBlock = true;
+                continue;
+            }
+            return {resolved, current};
+        }
+        return {resolved, 1};
+    }
+    if (line == 0)
+        throw std::runtime_error("Doxygen has no source location for " + symbol.Name);
+    return {resolved, line};
 }
 
 std::string ReadDeclaration(const Symbol& symbol)

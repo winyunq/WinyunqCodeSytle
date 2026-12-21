@@ -252,7 +252,7 @@ SourceEdit EditDocumentation(const SourceLocation& location, std::string_view co
     return {location.Path, std::move(before), std::move(after)};
 }
 
-SourceEdit EditDocumentation(const SourceLocation& location, const Symbol&, const nlohmann::json& fields)
+SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbol, const nlohmann::json& fields)
 {
     if (!fields.is_object() || fields.empty())
         throw std::runtime_error("Provide a non-empty object of documentation fields.");
@@ -268,6 +268,9 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol&, cons
     const char* newline = before.find("\r\n") == std::string::npos ? "\n" : "\r\n";
 
     auto entries = ParseEntries(ExtractLogicalLines(raw, block));
+    if (symbol.Kind == "file" &&
+        std::none_of(entries.begin(), entries.end(), [](const DocEntry& e) { return e.Command == "file"; }))
+        entries.insert(entries.begin(), {"file", "", "", "@file"});
 
     for (const auto& [command, value] : fields.items())
     {
@@ -374,7 +377,7 @@ namespace WinyunqCodeSytle
 std::string EditDocumentation(std::string_view symbol, std::string_view fieldsJson)
 {
     SetActiveIndex(ActiveProject().Index());
-    const auto sym = Internal::SelectSymbol(symbol);
+    const auto sym = Internal::SelectDocumentTarget(symbol);
     const auto loc = Internal::DeclarationLocation(sym);
     const auto fields = nlohmann::json::parse(fieldsJson);
     const auto edit = Internal::EditDocumentation(loc, sym, fields);

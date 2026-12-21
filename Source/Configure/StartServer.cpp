@@ -256,6 +256,9 @@ private:
     {
         SetActiveIndex(Project->Index());
         auto matches = FindSymbols(name);
+        if (matches.empty())
+            if (auto file = FindFileSymbol(name))
+                matches.push_back(std::move(*file));
         const auto path = args.value("path", "");
         if (!path.empty())
         {

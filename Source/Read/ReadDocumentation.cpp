@@ -176,7 +176,7 @@ namespace WinyunqCodeSytle
 std::string ReadDocumentation(std::string_view symbol)
 {
     SetActiveIndex(ActiveProject().Index());
-    const auto sym = Internal::SelectSymbol(symbol);
+    const auto sym = Internal::SelectDocumentTarget(symbol);
     const auto loc = Internal::DeclarationLocation(sym);
     return nlohmann::json{
         {"symbol", sym.Name},

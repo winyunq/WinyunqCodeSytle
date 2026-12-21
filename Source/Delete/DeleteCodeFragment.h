@@ -14,8 +14,7 @@ namespace WinyunqCodeSytle
 /// @see EditSource
 /// @see DeleteSymbols
 /// @code{.cpp}
-/// std::string res = DeleteCodeFragment("Source/App.cpp", "#include "Unused.h"
-");
+/// std::string res = DeleteCodeFragment("Source/App.cpp", "#include \"Unused.h\"\n");
 /// @endcode
 std::string DeleteCodeFragment(std::string_view path, std::string_view code);
 }

@@ -14,7 +14,7 @@ namespace WinyunqCodeSytle
 std::string DeleteDocumentation(std::string_view symbol)
 {
     SetActiveIndex(ActiveProject().Index());
-    const auto sym = Internal::SelectSymbol(symbol);
+    const auto sym = Internal::SelectDocumentTarget(symbol);
     const auto edit = Internal::DeleteDocumentation(sym);
     return Internal::ApplyAndFormatEdits({edit}).dump();
 }
