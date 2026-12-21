@@ -10,7 +10,7 @@
   "publication": "local",
   "source_only": true,
   "status": "generated",
-  "user_declarations": 105,
+  "user_declarations": 102,
   "user_files": [
     "Source/Authorization/SourceWriteAuthorization.h",
     "Source/Configure/GenerateWebsite.h",
