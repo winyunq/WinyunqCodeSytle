@@ -1,12 +1,12 @@
 #include "EditDocumentation.h"
-#include "Read/ReadDocumentation.h"
+#include "Internal/Core.h"
 
 #include <algorithm>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 std::pair<std::size_t, std::size_t> DocumentationRange(const std::string& before, std::size_t declaration)
 {
@@ -366,5 +366,18 @@ SourceEdit RemoveParameterComments(const SourceLocation& location, const Symbol&
     auto after = before;
     after.replace(start, end - start, RenderEntries(entries, indentation, block, newline));
     return {location.Path, std::move(before), std::move(after)};
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string EditDocumentation(std::string_view symbol, std::string_view fieldsJson)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(symbol);
+    const auto loc = Internal::DeclarationLocation(sym);
+    const auto fields = nlohmann::json::parse(fieldsJson);
+    const auto edit = Internal::EditDocumentation(loc, sym, fields);
+    return Internal::ApplyAndFormatEdits({edit}).dump();
 }
 }

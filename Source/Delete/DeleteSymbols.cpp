@@ -1,8 +1,6 @@
 #include "DeleteSymbols.h"
+#include "Internal/Core.h"
 
-#include "Read/ReadDeclaration.h"
-#include "Read/ReadDefinition.h"
-#include "Write/EditDocumentation.h"
 
 #include <algorithm>
 #include <map>
@@ -11,7 +9,7 @@
 #include <stdexcept>
 #include <tuple>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -185,5 +183,42 @@ SymbolDeletion PreviewSymbolDeletion(const std::vector<Symbol>& symbols)
     });
     result.References.erase(std::unique(result.References.begin(), result.References.end()), result.References.end());
     return result;
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string DeleteSymbols(std::string_view targetsJson)
+{
+    SetActiveIndex(ActiveProject().Index());
+    std::vector<std::string> names;
+    const auto trimmed = std::string(targetsJson);
+    if (!trimmed.empty() && (trimmed.front() == '[' || trimmed.front() == '"'))
+    {
+        const auto parsed = nlohmann::json::parse(trimmed);
+        if (parsed.is_array())
+            for (const auto& item : parsed)
+                names.push_back(item.get<std::string>());
+        else if (parsed.is_string())
+            names.push_back(parsed.get<std::string>());
+        else
+            throw std::runtime_error("Provide a symbol string or JSON array of symbol strings.");
+    }
+    else
+    {
+        names.push_back(trimmed);
+    }
+    std::vector<Internal::Symbol> symbols;
+    for (const auto& name : names)
+        symbols.push_back(Internal::SelectSymbol(name));
+    const auto preview = Internal::PreviewSymbolDeletion(symbols);
+    if (!preview.References.empty())
+    {
+        nlohmann::json refs = nlohmann::json::array();
+        for (const auto& r : preview.References)
+            refs.push_back({{"path", r.File.generic_u8string()}, {"line", r.Line}, {"symbol", r.Symbol}});
+        return nlohmann::json{{"status", "referenced"}, {"remaining_references", std::move(refs)}}.dump();
+    }
+    return Internal::ApplyAndFormatEdits(preview.Edits).dump();
 }
 }

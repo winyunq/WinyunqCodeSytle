@@ -1,8 +1,9 @@
 #include "ReadDefinition.h"
+#include "Internal/Core.h"
 
 #include <stdexcept>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 SourceDefinition ReadDefinition(const Symbol& symbol)
 {
@@ -32,5 +33,22 @@ SourceDefinition ReadDefinition(const Symbol& symbol)
         cursor = next == std::string::npos ? bytes.size() : next + 1;
     }
     return {{path, start}, end, bytes.substr(begin, cursor - begin), begin};
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string ReadDefinition(std::string_view symbol)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(symbol);
+    const auto def = Internal::ReadDefinition(sym);
+    return nlohmann::json{
+        {"symbol", sym.Name},
+        {"path", def.Location.Path.lexically_relative(ActiveProject().Root).generic_u8string()},
+        {"line", def.Location.Line},
+        {"end_line", def.EndLine},
+        {"code", Internal::CompactSource(def.Code)}
+    }.dump();
 }
 }

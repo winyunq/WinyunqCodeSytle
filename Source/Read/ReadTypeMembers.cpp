@@ -1,8 +1,9 @@
 #include "ReadTypeMembers.h"
+#include "Internal/Core.h"
 
 #include <stdexcept>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 std::vector<TypeMember> ReadTypeMembers(const Symbol& symbol)
 {
@@ -15,5 +16,18 @@ std::vector<TypeMember> ReadTypeMembers(const Symbol& symbol)
         for (auto member : section.children("memberdef"))
             result.push_back({member.child_value("name"), member.attribute("kind").value(), member.attribute("prot").value()});
     return result;
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string ReadTypeMembers(std::string_view typeName)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(typeName);
+    nlohmann::json items = nlohmann::json::array();
+    for (const auto& m : Internal::ReadTypeMembers(sym))
+        items.push_back({{"name", m.Name}, {"kind", m.Kind}, {"access", m.Access}});
+    return nlohmann::json{{"symbol", sym.Name}, {"members", std::move(items)}}.dump();
 }
 }

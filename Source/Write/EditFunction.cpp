@@ -1,8 +1,6 @@
 #include "EditFunction.h"
+#include "Internal/Core.h"
 
-#include "Read/ReadDeclaration.h"
-#include "Read/ReadDefinition.h"
-#include "Read/ReadDocumentation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -12,7 +10,7 @@
 #include <set>
 #include <stdexcept>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -312,5 +310,34 @@ SourceEdit AddMember(const Symbol& symbol, const std::string& declaration)
     if (Offset(updated.at("range").at("end")) != end + addition.size())
         throw std::runtime_error("The new declaration must remain inside the target class.");
     return {location.Path, std::move(before), std::move(after)};
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string EditFunctionSignature(std::string_view symbol, std::string_view signatureJson)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(symbol);
+    auto sig = Internal::EditFunctionSignature(sym, nlohmann::json::parse(signatureJson));
+    if (!sig.WithdrawParameters.empty())
+        sig.Edits.push_back(Internal::RemoveParameterComments(Internal::DeclarationLocation(sym), sym, sig.WithdrawParameters));
+    return Internal::ApplyAndFormatEdits(sig.Edits).dump();
+}
+
+std::string EditFunctionBody(std::string_view symbol, std::string_view body)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(symbol);
+    const auto edit = Internal::EditFunctionBody(sym, std::string(body));
+    return Internal::ApplyAndFormatEdits({edit}).dump();
+}
+
+std::string AddMember(std::string_view typeName, std::string_view declaration)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(typeName);
+    const auto edit = Internal::AddMember(sym, std::string(declaration));
+    return Internal::ApplyAndFormatEdits({edit}).dump();
 }
 }

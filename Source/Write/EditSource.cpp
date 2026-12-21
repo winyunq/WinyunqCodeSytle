@@ -1,4 +1,5 @@
 #include "EditSource.h"
+#include "Internal/Core.h"
 
 #include <algorithm>
 #include <cctype>
@@ -13,7 +14,7 @@
 #include <windows.h>
 #endif
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -430,5 +431,35 @@ void ApplySourceEdit(const SourceEdit& edit, const std::string& plan)
         fs::remove(temporary, error);
         throw;
     }
+}
+}
+
+namespace WinyunqCodeSytle
+{
+namespace Internal
+{
+nlohmann::json ApplyAndFormatEdits(const std::vector<SourceEdit>& edits)
+{
+    bool changed = false;
+    nlohmann::json files = nlohmann::json::array();
+    nlohmann::json diff = nlohmann::json::array();
+    for (const auto& edit : edits)
+    {
+        if (edit.Before == edit.After)
+            continue;
+        changed = true;
+        ApplySourceEdit(edit, "direct");
+        files.push_back(edit.Path.lexically_relative(ActiveProject().Root).generic_u8string());
+        for (const auto& c : SourceChanges(edit))
+            diff.push_back({{"removed", c.Removed}, {"added", c.Added}});
+    }
+    return {{"status", changed ? "applied" : "unchanged"}, {"files", std::move(files)}, {"diff", std::move(diff)}};
+}
+}
+
+std::string EditSource(std::string_view path, std::string_view oldCode, std::string_view newCode)
+{
+    const auto edit = Internal::EditSource(fs::u8path(std::string(path)), oldCode, newCode);
+    return Internal::ApplyAndFormatEdits({edit}).dump();
 }
 }

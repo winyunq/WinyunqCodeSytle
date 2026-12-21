@@ -1,8 +1,9 @@
 #include "ReadDocumentation.h"
+#include "Internal/Core.h"
 
 #include <sstream>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -167,5 +168,21 @@ nlohmann::json ReadDocumentation(const Symbol& symbol)
             result["examples"].push_back(std::move(code));
     }
     return result;
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string ReadDocumentation(std::string_view symbol)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(symbol);
+    const auto loc = Internal::DeclarationLocation(sym);
+    return nlohmann::json{
+        {"symbol", sym.Name},
+        {"path", loc.Path.lexically_relative(ActiveProject().Root).generic_u8string()},
+        {"line", loc.Line},
+        {"documentation", Internal::ReadDocumentation(sym)}
+    }.dump();
 }
 }

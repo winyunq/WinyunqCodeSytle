@@ -3,7 +3,10 @@
     "title": "WinyunqCodeSytle",
     "branch": "release",
     "user_inputs": [
-      "Source/**/*.h"
+      "Source/Configure/*.h",
+      "Source/Read/*.h",
+      "Source/Write/*.h",
+      "Source/Delete/*.h"
     ],
     "languages": [
       "en",

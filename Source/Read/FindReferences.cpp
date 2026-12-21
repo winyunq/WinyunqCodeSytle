@@ -1,6 +1,6 @@
 #include "FindReferences.h"
 
-#include "Configure/NativeProject.h"
+#include "Internal/NativeProject.h"
 
 #include <algorithm>
 #include <json.hpp>

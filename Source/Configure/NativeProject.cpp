@@ -1,4 +1,4 @@
-#include "NativeProject.h"
+#include "Internal/NativeProject.h"
 
 #include <fstream>
 #include <cstdlib>
@@ -423,6 +423,7 @@ std::string ReadBytes(const fs::path& path)
 
 namespace
 {
+std::unique_ptr<NativeProject> OwnedProject;
 NativeProject* CurrentProject = nullptr;
 fs::path CurrentIndex;
 }
@@ -437,6 +438,14 @@ NativeProject& ActiveProject()
 void SetActiveProject(NativeProject* project)
 {
     CurrentProject = project;
+    CurrentIndex.clear();
+}
+
+void SwitchActiveProject(fs::path projectRoot)
+{
+    const auto doxygen = CurrentProject ? CurrentProject->DoxygenExecutable() : fs::path("doxygen");
+    OwnedProject = std::make_unique<NativeProject>(std::move(projectRoot), doxygen);
+    CurrentProject = OwnedProject.get();
     CurrentIndex.clear();
 }
 

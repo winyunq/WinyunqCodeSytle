@@ -1,4 +1,5 @@
 #include "ReadDeclaration.h"
+#include "Internal/Core.h"
 
 #include <algorithm>
 #include <optional>
@@ -6,7 +7,7 @@
 
 #include <stdexcept>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -115,5 +116,21 @@ nlohmann::json FindCppDeclaration(const std::vector<nlohmann::json>& ast, const 
     if (!selected)
         throw std::runtime_error("Clang could not locate the indexed C++ declaration: " + symbol.Name);
     return std::move(*selected);
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string ReadDeclaration(std::string_view symbol)
+{
+    SetActiveIndex(ActiveProject().Index());
+    const auto sym = Internal::SelectSymbol(symbol);
+    const auto loc = Internal::DeclarationLocation(sym);
+    return nlohmann::json{
+        {"symbol", sym.Name},
+        {"path", loc.Path.lexically_relative(ActiveProject().Root).generic_u8string()},
+        {"line", loc.Line},
+        {"declaration", Internal::CompactSource(Internal::ReadDeclaration(sym))}
+    }.dump();
 }
 }

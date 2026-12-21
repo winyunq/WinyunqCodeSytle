@@ -1,15 +1,6 @@
-#include "Authorization/SourceWriteAuthorization.h"
-#include "Configure/GenerateWebsite.h"
-#include "Delete/DeleteCodeFragment.h"
-#include "Delete/DeleteDocumentation.h"
-#include "Delete/DeleteSymbols.h"
+#include "Internal/Core.h"
 #include "Read/FindReferences.h"
-#include "Read/ReadDefinition.h"
-#include "Read/ReadDocumentation.h"
-#include "Read/ReadTypeMembers.h"
-#include "Write/EditDocumentation.h"
-#include "Write/EditFunction.h"
-#include "Write/EditSource.h"
+#include "Configure/SelectProject.h"
 
 #include <json.hpp>
 #include <algorithm>
@@ -23,6 +14,7 @@
 
 using nlohmann::json;
 using namespace WinyunqCodeSytle;
+using namespace WinyunqCodeSytle::Internal;
 
 namespace
 {
@@ -234,10 +226,7 @@ private:
             std::string_view("|.cpp|.cc|.cxx|.h|.hh|.hpp|.hxx|.inl|").find("|" + extension + "|") == std::string_view::npos)
             throw std::runtime_error("The target must be C++ source under Source.");
         if (ProfilePath.empty())
-        {
-        SourceAuthorization.Require(Project->Root);
             return;
-        }
         if (Profile.value("mode", "") != "maintain" || ReadBytes(ProfilePath) != ProfileBytes)
             throw std::runtime_error("A current maintain profile is required.");
         if (Profile.value("require_validation", false) ||
@@ -293,7 +282,7 @@ private:
             throw std::runtime_error("Provide a C++ symbol name or index ID.");
         const auto view = args.value("view", args.contains("query") ? "brief" : "overview");
         if (view == "references" || view == "uses")
-            return {{"content", TextContent(FindReferences(name))}};
+            return {{"content", TextContent(WinyunqCodeSytle::FindReferences(name))}};
         const auto matches = Matches(args, name);
         if (view == "brief" || view == "symbols")
             return {{"symbols", Candidates(matches)}};
@@ -511,12 +500,6 @@ private:
         }
         else
         {
-        if (!review.empty() && !ConfirmSignatureChange(Project->Scratch(), review.dump()))
-            {
-                result = CommitEdits(withdraw, id);
-                result["status"] = "rejected";
-                return result;
-            }
             result = CommitEdits(edits, id);
         }
         result["content"] = std::move(content);
@@ -666,7 +649,6 @@ private:
             {
                 Project = std::move(selected);
                 SetActiveProject(Project.get());
-                SourceAuthorization = SourceWriteAuthorization{};
                 Pending.reset();
                 PendingSymbols.reset();
             }
@@ -694,12 +676,11 @@ private:
             return {{"status", "indexed"}};
         }
         if (action == "generate_website")
-            return GenerateWebsite(args.value("audience", "developer"), args.value("publish", false));
+            return GenerateWebsiteJson(args.value("audience", "developer"), args.value("publish", false));
         throw std::runtime_error("Unsupported native Configure action or audience.");
     }
 
     std::unique_ptr<NativeProject> Project;
-    SourceWriteAuthorization SourceAuthorization;
     fs::path ProfilePath;
     std::string ProfileBytes;
     json Profile;

@@ -1,10 +1,11 @@
 #include "PublishWebsite.h"
+#include "Internal/Core.h"
 
 #include <regex>
 #include <stdexcept>
 #include <system_error>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -28,7 +29,7 @@ GitResult Git(const fs::path& directory, const fs::path& log, std::vector<std::s
 }
 }
 
-nlohmann::json PublishWebsite(const fs::path& output, const std::string& branch, const std::string& remoteName)
+nlohmann::json PublishWebsiteJson(const fs::path& output, const std::string& branch, const std::string& remoteName)
 {
     const auto& project = ActiveProject();
     if (!std::regex_match(branch, std::regex("[A-Za-z0-9][A-Za-z0-9._/-]*")))
@@ -112,5 +113,14 @@ nlohmann::json PublishWebsite(const fs::path& output, const std::string& branch,
     }
     git(project.Root, {"worktree", "remove", "--force", tree.generic_u8string()});
     return result;
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string PublishWebsite(std::string_view outputDir, std::string_view branch, std::string_view remoteName)
+{
+    return Internal::PublishWebsiteJson(fs::u8path(std::string(outputDir)), std::string(branch),
+                                        std::string(remoteName)).dump();
 }
 }

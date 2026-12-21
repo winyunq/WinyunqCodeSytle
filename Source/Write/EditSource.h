@@ -1,33 +1,23 @@
 #pragma once
 
-#include "Configure/NativeProject.h"
-
+#include <string>
 #include <string_view>
 
 namespace WinyunqCodeSytle
 {
-struct SourceEdit
-{
-    fs::path Path;
-    std::string Before;
-    std::string After;
-    bool Create = false;
-};
-
-struct SourceChange
-{
-    std::string Removed;
-    std::string Added;
-};
-
-std::string CompactSource(std::string_view source);
-std::string_view FindFunctionBody(std::string_view definition, std::string_view name);
-std::size_t FindLeadingPropertyAnnotation(std::string_view beforeDeclaration);
-std::vector<SourceChange> SourceChanges(const SourceEdit& edit);
-
-/// Preview an exact, unique source fragment edit against the current file.
-SourceEdit EditSource(const fs::path& path, std::string_view oldCode, std::string_view newCode);
-
-/// Apply an approved source edit if the file still matches its preview snapshot.
-void ApplySourceEdit(const SourceEdit& edit, const std::string& plan);
+/// @brief Replace one exact, uniquely matched C++ source fragment in a project file.
+/// @details Searches the target file for an exact match of `oldCode`. Fails if zero or multiple
+/// occurrences exist so edits never silently hit the wrong location; otherwise writes directly to disk.
+/// @param path File path relative to the active project root (must be under `Source/`).
+/// @param oldCode Exact existing source fragment to replace. Must appear exactly once in the file.
+/// @param newCode Replacement source text.
+/// @return JSON string with shape `{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`.
+/// @pre @ref SelectProject must have configured an active project before calling.
+/// @see DeleteCodeFragment
+/// @code{.cpp}
+/// std::string res = EditSource("Source/App.cpp", "int Timeout = 10;", "int Timeout = 30;");
+/// @endcode
+/// @par 中文
+/// 在指定源文件中对唯一匹配的精确代码片段执行替换并直接落盘；若未匹配或匹配多处则报错拒绝，避免误改。
+std::string EditSource(std::string_view path, std::string_view oldCode, std::string_view newCode);
 }

@@ -13,7 +13,7 @@ namespace WinyunqCodeSytle
 /// (e.g. `WinyunqCodeSytle::FindReferences`). Throws `std::runtime_error` when empty.
 /// @return JSON string with shape `{"symbol": "...", "used": true|false, "references": [{"file": "...", "line": 1, "column": 1}]}`.
 /// Usage sites are sorted by `(file, line, column)` and deduplicated; `"used": false` with an empty `"references"` array means the symbol is unused.
-/// @pre @ref SetActiveProject must have configured an active project before calling.
+/// @pre @ref SelectProject must have configured an active project before calling.
 /// @note Uses `compile_commands.json` at the project root when present; otherwise
 /// falls back to C++17 parsing against `Source/`.
 /// @warning Requires `clang-query` alongside the Clang toolchain; throws

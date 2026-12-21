@@ -1,9 +1,10 @@
 #include "FindSymbols.h"
+#include "Internal/Core.h"
 
 #include <stdexcept>
 #include <unordered_set>
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -82,5 +83,23 @@ Symbol SelectSymbol(std::string_view name)
     if (symbols.size() != 1)
         throw std::runtime_error("Ambiguous C++ symbol. Select a qualified signature or index ID.");
     return std::move(symbols.front());
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string FindSymbols(std::string_view query)
+{
+    SetActiveIndex(ActiveProject().Index());
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& sym : Internal::FindSymbols(query))
+    {
+        const auto loc = Internal::DeclarationLocation(sym);
+        list.push_back({{"id", sym.Id}, {"name", sym.Name}, {"kind", sym.Kind},
+                        {"signature", sym.Signature},
+                        {"path", loc.Path.lexically_relative(ActiveProject().Root).generic_u8string()},
+                        {"line", loc.Line}});
+    }
+    return nlohmann::json{{"symbols", std::move(list)}}.dump();
 }
 }

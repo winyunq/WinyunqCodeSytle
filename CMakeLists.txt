@@ -14,8 +14,8 @@ target_include_directories(pugixml PUBLIC libs/pugixml)
 set_target_properties(pugixml PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(WinyunqCodeSytleCore
-    Source/Authorization/SourceWriteAuthorization.cpp
     Source/Configure/NativeProject.cpp
+    Source/Configure/SelectProject.cpp
     Source/Configure/GenerateWebsite.cpp
     Source/Configure/PublishWebsite.cpp
     Source/Read/FindSymbols.cpp
@@ -56,13 +56,3 @@ if(MINGW)
     target_link_options(WinyunqCodeSytle PRIVATE -static)
 endif()
 install(TARGETS WinyunqCodeSytle RUNTIME DESTINATION bin)
-
-if(WIN32 AND MSVC)
-    add_executable(UnrealMcpAuthorization Source/Authorization/WindowsNotification.cpp)
-    target_compile_features(UnrealMcpAuthorization PRIVATE cxx_std_20)
-    target_compile_options(UnrealMcpAuthorization PRIVATE /utf-8)
-    target_include_directories(UnrealMcpAuthorization PRIVATE
-        "$ENV{WindowsSdkDir}/Include/$ENV{WindowsSDKVersion}/cppwinrt" "${json_SOURCE_DIR}")
-    target_link_libraries(UnrealMcpAuthorization PRIVATE runtimeobject shell32 ole32 oleaut32 propsys comctl32)
-    install(TARGETS UnrealMcpAuthorization RUNTIME DESTINATION bin)
-endif()

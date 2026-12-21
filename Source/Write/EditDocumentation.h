@@ -1,26 +1,25 @@
 #pragma once
 
-#include "Read/ReadDeclaration.h"
-#include "Write/EditSource.h"
-
-#include <json.hpp>
-#include <utility>
+#include <string>
+#include <string_view>
 
 namespace WinyunqCodeSytle
 {
-std::pair<std::size_t, std::size_t> DocumentationRange(const std::string& source, std::size_t declaration);
-
-/// Insert or update the contiguous /// comment immediately above the indexed declaration.
-/// Passing an empty comment removes the existing documentation at that location.
-SourceEdit EditDocumentation(const Symbol& symbol, std::string_view comment);
-
-/// Preview a documentation edit at an already resolved declaration or definition location.
-SourceEdit EditDocumentation(const SourceLocation& location, std::string_view comment);
-
-/// Preview additions and updates to the supplied Doxygen fields.
-SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbol, const nlohmann::json& fields);
-
-/// Remove the supplied parameter annotations from this documentation block.
-SourceEdit RemoveParameterComments(const SourceLocation& location, const Symbol& symbol,
-                                     const std::vector<std::string>& names);
+/// @brief Insert or update structured Doxygen documentation fields on a C++ symbol.
+/// @details Maps every key in `fieldsJson` directly to the corresponding `@<key>` Doxygen tag
+/// without any hardcoded tag whitelist: strings emit `@<key> <value>`, arrays emit repeated tags,
+/// and objects emit keyed tags such as `@param <name> <description>`. Writes directly to disk.
+/// @param symbol Target symbol name, qualified name, signature, or index ID. Must uniquely resolve to one symbol.
+/// @param fieldsJson Non-empty JSON object mapping Doxygen tag names to string, string-array, or key-value object payloads.
+/// @return JSON string with shape `{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`.
+/// @pre @ref SelectProject must have configured an active project before calling.
+/// @see ReadDocumentation
+/// @see DeleteDocumentation
+/// @code{.cpp}
+/// std::string res = EditDocumentation("WinyunqCodeSytle::FindReferences",
+///     "{\"brief\":\"Check symbol usages.\",\"return\":\"JSON string.\"}");
+/// @endcode
+/// @par 中文
+/// 以结构化 JSON 原地更新指定 C++ 符号的 Doxygen 注释并直接落盘。任意合法键名直接映射为 `@<key>` 标签（无字段白名单限制），支持字符串、数组与键值对象。
+std::string EditDocumentation(std::string_view symbol, std::string_view fieldsJson);
 }

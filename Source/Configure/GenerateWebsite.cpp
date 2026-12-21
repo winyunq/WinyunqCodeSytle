@@ -1,5 +1,5 @@
 #include "GenerateWebsite.h"
-#include "PublishWebsite.h"
+#include "Internal/Core.h"
 #include "WebsiteStyle.h"
 
 #include <algorithm>
@@ -24,7 +24,7 @@
 #include <openssl/sha.h>
 #endif
 
-namespace WinyunqCodeSytle
+namespace WinyunqCodeSytle::Internal
 {
 namespace
 {
@@ -1359,7 +1359,7 @@ void SetActiveProfile(const nlohmann::json* profile)
     CurrentProfile = profile;
 }
 
-nlohmann::json GenerateWebsite(const std::string& audience, bool publish)
+nlohmann::json GenerateWebsiteJson(const std::string& audience, bool publish)
 {
     auto& project = ActiveProject();
     const auto& profile = ActiveProfile();
@@ -1439,8 +1439,17 @@ nlohmann::json GenerateWebsite(const std::string& audience, bool publish)
         }
     }
     if (publish)
-        result["publication"] = PublishWebsite(output, config.value("branch", "Documentation"),
+        result["publication"] = PublishWebsiteJson(output, config.value("branch", "Documentation"),
                                                    config.value("remote", "origin"));
     return result;
+}
+}
+
+namespace WinyunqCodeSytle
+{
+std::string GenerateWebsite(std::string_view audience, bool publish)
+{
+    return Internal::GenerateWebsiteJson(audience.empty() ? std::string("developer") : std::string(audience),
+                                         publish).dump();
 }
 }
