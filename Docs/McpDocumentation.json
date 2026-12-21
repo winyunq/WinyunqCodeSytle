@@ -1,0 +1,13 @@
+{
+  "documentation": {
+    "title": "WinyunqCodeSytle",
+    "branch": "release",
+    "user_inputs": [
+      "Source/**/*.h"
+    ],
+    "languages": [
+      "en",
+      "zh-CN"
+    ]
+  }
+}

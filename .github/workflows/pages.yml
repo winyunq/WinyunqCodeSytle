@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install build dependencies and Doxygen
         run: |
@@ -35,12 +37,14 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
 
-      - name: Generate API website
+      - name: Generate header-only public docs and update release branch
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           printf '%s\n%s\n%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"github-actions","version":"1.0.0"}}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"Configure","arguments":{"action":"generate_website","audience":"developer"}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"Configure","arguments":{"action":"generate_website","audience":"user","publish":true}}}' \
             | ./build/WinyunqCodeSytle --doxygen "$(which doxygen)" --project "$PWD"
           test -f Saved/Documentation/Website/index.html
 
