@@ -155,7 +155,9 @@ std::vector<std::string> ExtractLogicalLines(const std::string& raw, bool block)
         {
             if (rest.rfind("/**", 0) == 0 || rest.rfind("/*!", 0) == 0)
                 rest.erase(0, 3);
-            if (rest.size() >= 2 && rest.compare(rest.size() - 2, 2, "*/") == 0)
+            if (rest.size() >= 3 && rest.compare(rest.size() - 3, 3, "**/") == 0)
+                rest.erase(rest.size() - 3);
+            else if (rest.size() >= 2 && rest.compare(rest.size() - 2, 2, "*/") == 0)
                 rest.erase(rest.size() - 2);
             const auto star = rest.find_first_not_of(" \t");
             if (star != std::string::npos && rest[star] == '*')
@@ -231,7 +233,7 @@ std::string RenderEntries(const std::vector<DocEntry>& entries, const std::strin
     if (!block)
         return FormatDocumentation(combined, indentation + "///", newline);
     return indentation + "/**" + newline + FormatDocumentation(combined, indentation + " *", newline) +
-           indentation + " */" + newline;
+           indentation + " **/" + newline;
 }
 }
 
@@ -248,7 +250,11 @@ SourceEdit EditDocumentation(const SourceLocation& location, std::string_view co
     const auto [start, documentationEnd] = DocumentationRange(before, declaration);
     const char* newline = before.find("\r\n") != std::string::npos ? "\r\n" : "\n";
     auto after = before;
-    after.replace(start, documentationEnd - start, FormatDocumentation(comment, indentation + "///", newline));
+    const auto replacement = comment.empty()
+        ? std::string{}
+        : indentation + "/**" + newline + FormatDocumentation(comment, indentation + " *", newline) +
+          indentation + " **/" + newline;
+    after.replace(start, documentationEnd - start, replacement);
     return {location.Path, std::move(before), std::move(after)};
 }
 
@@ -264,7 +270,7 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbo
     const auto [start, end] = DocumentationRange(before, declaration);
     const auto raw = before.substr(start, end - start);
     const auto opening = raw.find_first_not_of(" \t");
-    const bool block = opening != std::string_view::npos && raw.substr(opening, 2) == "/*";
+    const bool block = opening == std::string_view::npos || raw.substr(opening, 2) == "/*";
     const char* newline = before.find("\r\n") == std::string::npos ? "\n" : "\r\n";
 
     auto entries = ParseEntries(ExtractLogicalLines(raw, block));
