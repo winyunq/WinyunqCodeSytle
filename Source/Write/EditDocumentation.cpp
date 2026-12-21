@@ -2,7 +2,6 @@
 #include "Read/ReadDocumentation.h"
 
 #include <algorithm>
-#include <optional>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
@@ -122,10 +121,10 @@ std::string ValidateText(const std::string& input, bool block)
 
 struct DocEntry
 {
-    std::string Command;   // e.g. "brief", "param", "return", "note", "par", "code", or "" for untagged leading text
-    std::string Direction; // e.g. "in", "out", "in,out"
-    std::string Key;       // e.g. parameter name or @par title
-    std::string Body;      // rendered raw text of this entry (without comment prefix)
+    std::string Command;
+    std::string Direction;
+    std::string Key;
+    std::string Body;
 };
 
 std::vector<std::string> ExtractLogicalLines(const std::string& raw, bool block)
@@ -178,40 +177,22 @@ std::vector<std::string> ExtractLogicalLines(const std::string& raw, bool block)
 std::vector<DocEntry> ParseEntries(const std::vector<std::string>& lines)
 {
     static const std::regex cmdLine(R"(^[@\\]([A-Za-z][A-Za-z0-9_]*)(?:\[([^\]]+)\])?(?:\{([^}]*)\})?(?:[ \t]+(.*))?$)");
-    static const std::regex keyRest(R"(^(\S+)(?:[ \t]+(.*))?$)");
+    static const std::regex firstToken(R"(^(\S+))");
     std::vector<DocEntry> entries;
-    bool inFence = false;
     for (const auto& line : lines)
     {
-        if (inFence)
-        {
-            entries.back().Body += "\n" + line;
-            if (line.find("@endcode") != std::string::npos || line.find("\\endcode") != std::string::npos ||
-                line.find("@endverbatim") != std::string::npos || line.find("\\endverbatim") != std::string::npos)
-                inFence = false;
-            continue;
-        }
         std::smatch match;
         if (std::regex_match(line, match, cmdLine))
         {
             DocEntry entry;
             entry.Command = match[1].str();
             entry.Direction = match[2].str();
-            const auto rest = match[4].str();
-            if (entry.Command == "param" || entry.Command == "tparam" || entry.Command == "retval")
-            {
-                std::smatch km;
-                if (std::regex_match(rest, km, keyRest))
-                    entry.Key = km[1].str();
-            }
-            else if (entry.Command == "par")
-            {
-                entry.Key = Trim(rest);
-            }
+            const auto rest = Trim(match[4].str());
+            std::smatch km;
+            if (std::regex_search(rest, km, firstToken))
+                entry.Key = km[1].str();
             entry.Body = line;
             entries.push_back(std::move(entry));
-            if (entries.back().Command == "code" || entries.back().Command == "verbatim")
-                inFence = true;
             continue;
         }
         if (entries.empty())
@@ -222,33 +203,16 @@ std::vector<DocEntry> ParseEntries(const std::vector<std::string>& lines)
     return entries;
 }
 
-std::string NormalizeCommand(const std::string& field, bool isObject)
-{
-    if (isObject && field == "params")
-        return "param";
-    if (isObject && field == "tparams")
-        return "tparam";
-    return field;
-}
-
 std::string FormatTagLine(const std::string& command, const std::string& direction,
                           const std::string& key, const std::string& value)
 {
-    if (command == "code")
-    {
-        if (value.rfind("@code", 0) == 0 || value.rfind("\\code", 0) == 0)
-            return value;
-        return "@code{.cpp}\n" + value + "\n@endcode";
-    }
-    if (command == "par")
-        return "@par " + key + "\n" + value;
-
     std::string out = "@" + command;
     if (!direction.empty())
         out += "[" + direction + "]";
     if (!key.empty())
         out += " " + key;
-    out += " " + value;
+    if (!value.empty())
+        out += (value.front() == '\n' ? "" : " ") + value;
     return out;
 }
 
@@ -276,11 +240,6 @@ SourceEdit EditDocumentation(const Symbol& symbol, std::string_view comment)
     return EditDocumentation(DeclarationLocation(symbol), comment);
 }
 
-/// @brief 在指定的声明或定义上预览 Doxygen 注释的新增或更新。
-/// @details 输入是注释正文。函数在源码中生成行注释前缀并保留缩进和换行，将已有的连续文档行作为一个整体更新。Doxygen 在索引或导出时解析正文中的命令。
-/// @param[in] location 由源码索引确定的目标文件和签名起始行。
-/// @param[in] comment 注释正文。空正文用于删除现有的连续文档行。
-/// @return 包含目标文件、修改前内容和修改后内容的预览。
 SourceEdit EditDocumentation(const SourceLocation& location, std::string_view comment)
 {
     auto before = ReadBytes(location.Path);
@@ -310,35 +269,32 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol&, cons
 
     auto entries = ParseEntries(ExtractLogicalLines(raw, block));
 
-    for (const auto& [rawField, value] : fields.items())
+    for (const auto& [command, value] : fields.items())
     {
-        if (!std::regex_match(rawField, validCommand))
-            throw std::runtime_error("Invalid Doxygen command name: " + rawField);
-        const auto command = NormalizeCommand(rawField, value.is_object());
+        if (!std::regex_match(command, validCommand))
+            throw std::runtime_error("Invalid Doxygen command name: " + command);
 
         if (value.is_string())
         {
             const auto text = ValidateText(value.get<std::string>(), block);
             DocEntry updated{command, "", "", FormatTagLine(command, "", "", text)};
             auto it = std::find_if(entries.begin(), entries.end(), [&](const DocEntry& e) {
-                return e.Command == command || (command == "brief" && e.Command.empty());
+                return e.Command == command;
             });
             if (it != entries.end())
                 *it = std::move(updated);
-            else if (command == "brief")
-                entries.insert(entries.begin(), std::move(updated));
             else
                 entries.push_back(std::move(updated));
         }
         else if (value.is_array())
         {
             if (value.empty())
-                throw std::runtime_error("Provide a non-empty list for documentation field: " + rawField);
+                throw std::runtime_error("Provide a non-empty list for documentation field: " + command);
             std::vector<DocEntry> replacements;
             for (const auto& item : value)
             {
                 if (!item.is_string())
-                    throw std::runtime_error("Documentation field array entries must be strings: " + rawField);
+                    throw std::runtime_error("Documentation field array entries must be strings: " + command);
                 const auto text = ValidateText(item.get<std::string>(), block);
                 replacements.push_back({command, "", "", FormatTagLine(command, "", "", text)});
             }
@@ -362,11 +318,11 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol&, cons
         else if (value.is_object())
         {
             if (value.empty())
-                throw std::runtime_error("Provide a non-empty object for documentation field: " + rawField);
+                throw std::runtime_error("Provide a non-empty object for documentation field: " + command);
             for (const auto& [key, desc] : value.items())
             {
                 if (!desc.is_string())
-                    throw std::runtime_error("Documentation field entries must be strings: " + rawField + "." + key);
+                    throw std::runtime_error("Documentation field entries must be strings: " + command + "." + key);
                 const auto text = ValidateText(desc.get<std::string>(), block);
                 auto it = std::find_if(entries.begin(), entries.end(), [&](const DocEntry& e) {
                     return e.Command == command && e.Key == key;
@@ -381,7 +337,7 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol&, cons
         }
         else
         {
-            throw std::runtime_error("Documentation field value must be a string, array, or object: " + rawField);
+            throw std::runtime_error("Documentation field value must be a string, array, or object: " + command);
         }
     }
 
