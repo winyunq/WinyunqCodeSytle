@@ -2,7 +2,7 @@
  * @file
  * @brief 以语义边界安全修改 C++ 函数签名、函数体或向类内新增成员。
  * @details 同步更新声明与定义并校验语法，解决纯文本替换容易错位或漏改头文件的问题。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -19,7 +19,7 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
  * @see ReadDeclaration
  * @see EditFunctionBody
- **/
+**/
 std::string EditFunctionSignature(std::string_view symbol, std::string_view signatureJson);
 
 /**
@@ -31,7 +31,7 @@ std::string EditFunctionSignature(std::string_view symbol, std::string_view sign
  * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
  * @see ReadDefinition
  * @see EditFunctionSignature
- **/
+**/
 std::string EditFunctionBody(std::string_view symbol, std::string_view body);
 
 /**
@@ -42,6 +42,6 @@ std::string EditFunctionBody(std::string_view symbol, std::string_view body);
  * @pre 调用前需先选定激活项目。
  * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
  * @see ReadTypeMembers
- **/
+**/
 std::string AddMember(std::string_view typeName, std::string_view declaration);
 }

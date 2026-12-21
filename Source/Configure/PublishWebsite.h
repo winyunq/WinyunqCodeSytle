@@ -2,7 +2,7 @@
  * @file
  * @brief 将生成的静态文档隔离提交并推送到独立文档分支，不污染当前开发工作区。
  * @details 确保每次文档发布只包含真实差异且不干扰正在进行的代码改动。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -19,7 +19,7 @@ namespace WinyunqCodeSytle
  * @pre 调用前需已生成目标文档目录。
  * @return JSON 字符串，包含发布状态、目标分支名与提交标识。
  * @see GenerateWebsite
- **/
+**/
 std::string PublishWebsite(std::string_view outputDir, std::string_view branch,
                            std::string_view remoteName = "origin");
 }

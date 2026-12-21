@@ -233,7 +233,7 @@ std::string RenderEntries(const std::vector<DocEntry>& entries, const std::strin
     if (!block)
         return FormatDocumentation(combined, indentation + "///", newline);
     return indentation + "/**" + newline + FormatDocumentation(combined, indentation + " *", newline) +
-           indentation + " **/" + newline;
+           indentation + "**/" + newline;
 }
 }
 
@@ -253,7 +253,7 @@ SourceEdit EditDocumentation(const SourceLocation& location, std::string_view co
     const auto replacement = comment.empty()
         ? std::string{}
         : indentation + "/**" + newline + FormatDocumentation(comment, indentation + " *", newline) +
-          indentation + " **/" + newline;
+          indentation + "**/" + newline;
     after.replace(start, documentationEnd - start, replacement);
     return {location.Path, std::move(before), std::move(after)};
 }

@@ -2,7 +2,7 @@
  * @file
  * @brief 读取符号或头文件上已有的结构化注释内容。
  * @details 将注释拆解为摘要、详情、参数与返回值等结构化字段，便于审校或增量更新文档。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含目标位置与结构化文档对象。
  * @see EditDocumentation
  * @see DeleteDocumentation
- **/
+**/
 std::string ReadDocumentation(std::string_view symbol);
 }

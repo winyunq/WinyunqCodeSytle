@@ -2,7 +2,7 @@
  * @file
  * @brief 整体清除符号或头文件顶部的连续文档注释块。
  * @details 自动保留紧邻声明的反射宏等代码，避免删注释时误伤代码声明。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
  * @see EditDocumentation
  * @see ReadDocumentation
- **/
+**/
 std::string DeleteDocumentation(std::string_view symbol);
 }

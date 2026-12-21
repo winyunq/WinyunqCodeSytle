@@ -2,7 +2,7 @@
  * @file
  * @brief 直接提取指定 C++ 符号的完整实现源码与起止行号。
  * @details 用于阅读函数逻辑或在修改实现前获取精确边界。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含符号名、相对路径、起止行号与定义源码。
  * @see ReadDeclaration
  * @see EditFunctionBody
- **/
+**/
 std::string ReadDefinition(std::string_view symbol);
 }

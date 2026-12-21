@@ -2,7 +2,7 @@
  * @file
  * @brief 从源文件中精确删除唯一匹配的代码片段。
  * @details 适用于清理多余代码或局部语句，未唯一匹配时直接拒绝以防误删。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -19,6 +19,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
  * @see EditSource
  * @see DeleteSymbols
- **/
+**/
 std::string DeleteCodeFragment(std::string_view path, std::string_view code);
 }

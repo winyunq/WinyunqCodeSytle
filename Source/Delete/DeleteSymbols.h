@@ -2,7 +2,7 @@
  * @file
  * @brief 在确保无外部引用的前提下，一次性清理符号的声明、定义及前置注释。
  * @details 删除前核查全项目引用，杜绝删完符号导致工程无法编译；支持批量删除互相引用的死代码。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串；删除成功返回应用状态与变更差异，仍有外部引用时返回剩余引用列表。
  * @see FindReferences
  * @see DeleteCodeFragment
- **/
+**/
 std::string DeleteSymbols(std::string_view targetsJson);
 }

@@ -2,7 +2,7 @@
  * @file
  * @brief 判断一个 C++ 符号在项目中是否被使用，并精确列出全部调用与引用位置。
  * @details 用于删改符号或重构前评估真实影响面，避免仅靠文本搜索误删或漏改。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -17,6 +17,6 @@ namespace WinyunqCodeSytle
  * @pre 调用前需先选定激活项目。
  * @return JSON 字符串，包含符号名、是否被使用以及按文件与行列排序去重后的引用位置列表。
  * @see FindSymbols
- **/
+**/
 std::string FindReferences(std::string_view symbol);
 }

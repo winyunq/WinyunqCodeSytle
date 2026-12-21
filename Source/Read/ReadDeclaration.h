@@ -2,7 +2,7 @@
  * @file
  * @brief 在不打开整个源文件的前提下，精确获取指定 C++ 符号的声明签名与位置。
  * @details 适用于快速确认函数参数、返回类型或类声明，减少上下文噪音。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含符号名、相对路径、行号与声明文本。
  * @see FindSymbols
  * @see ReadDefinition
- **/
+**/
 std::string ReadDeclaration(std::string_view symbol);
 }

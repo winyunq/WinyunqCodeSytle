@@ -2,7 +2,7 @@
  * @file
  * @brief 在项目中按名称或签名快速检索 C++ 符号，解决重载消歧与定位声明文件的问题。
  * @details 返回所有候选符号的唯一索引标识、完整签名与声明行号，作为后续读取或编辑操作的精确入口。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含去重后的匹配符号列表及其声明路径与行号。
  * @see FindReferences
  * @see ReadDeclaration
- **/
+**/
 std::string FindSymbols(std::string_view query);
 }

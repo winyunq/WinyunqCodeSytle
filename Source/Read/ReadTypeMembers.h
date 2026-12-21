@@ -2,7 +2,7 @@
  * @file
  * @brief 快速查看 C++ 类或结构体的继承关系与全部成员清单及访问权限。
  * @details 无需通读整份头文件即可掌握类型结构，用于接口审阅或新增成员前的上下文确认。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -18,6 +18,6 @@ namespace WinyunqCodeSytle
  * @return JSON 字符串，包含类型名以及基类与成员列表。
  * @see AddMember
  * @see FindSymbols
- **/
+**/
 std::string ReadTypeMembers(std::string_view typeName);
 }

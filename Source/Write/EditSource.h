@@ -2,7 +2,7 @@
  * @file
  * @brief 在源文件中对唯一匹配的精确代码片段执行原子替换。
  * @details 要求待替换片段在文件内恰好出现一次，兼顾通用修改能力与防误改安全性。
- **/
+**/
 #pragma once
 
 #include <string>
@@ -19,6 +19,6 @@ namespace WinyunqCodeSytle
  * @pre 调用前需先选定激活项目。
  * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
  * @see DeleteCodeFragment
- **/
+**/
 std::string EditSource(std::string_view path, std::string_view oldCode, std::string_view newCode);
 }
