@@ -2,15 +2,17 @@
   "documentation": {
     "title": "WinyunqCodeSytle",
     "branch": "release",
+    "source_language": "zh-CN",
+    "languages": [
+      "zh-CN",
+      "en"
+    ],
+    "translation_directory": "Docs/Translations",
     "user_inputs": [
       "Source/Configure/*.h",
       "Source/Read/*.h",
       "Source/Write/*.h",
       "Source/Delete/*.h"
-    ],
-    "languages": [
-      "en",
-      "zh-CN"
     ]
   }
 }

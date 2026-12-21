@@ -5,20 +5,15 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief Search indexed C++ symbols in the active project by short name, qualified name, or signature.
-/// @details Scans the active project's Doxygen symbol index and returns all distinct matching
-/// declarations (functions, classes, structs, enums, fields, and namespaces) with their source
-/// locations so callers can disambiguate overloads before reading or editing.
-/// @param query Short name (e.g. `FindReferences`), qualified name (e.g. `WinyunqCodeSytle::FindReferences`),
-/// full signature, or Doxygen symbol ID. Empty query returns an empty list.
-/// @return JSON string with shape `{"symbols": [{"id": "...", "name": "...", "kind": "...", "signature": "...", "path": "...", "line": 1}]}`.
-/// @pre @ref SelectProject must have configured an active project before calling.
+/// @brief 按短名、限定名、签名或索引 ID 搜索当前项目中的 C++ 符号。
+/// @details 扫描当前项目的 Doxygen 符号索引，返回所有去重后的匹配声明及其文件路径与行号，用于在读取或编辑前消歧重载。
+/// @param query 符号短名、限定名、完整签名或索引 ID；为空时返回空数组。
+/// @return JSON 字符串：`{"symbols": [{"id": "...", "name": "...", "kind": "...", "signature": "...", "path": "...", "line": 1}]}`。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
 /// @see FindReferences
 /// @see ReadDeclaration
 /// @code{.cpp}
 /// std::string matches = FindSymbols("WinyunqCodeSytle::FindReferences");
 /// @endcode
-/// @par 中文
-/// 在当前激活项目中按短名、限定名、完整签名或索引 ID 搜索 C++ 符号，返回所有候选符号及其声明文件路径与行号（JSON 字符串），用于在读取或修改前消歧重载。
 std::string FindSymbols(std::string_view query);
 }

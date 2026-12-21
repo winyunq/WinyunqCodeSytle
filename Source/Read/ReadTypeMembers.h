@@ -5,19 +5,15 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief List direct base types and declared members of a C++ class or struct in the active project.
-/// @details Returns every direct base class and member declaration along with its kind (function,
-/// variable, typedef, enum, base) and C++ access level (`public`, `protected`, `private`).
-/// @param typeName Class or struct name, qualified name, or index ID. Throws `std::runtime_error`
-/// if not found or ambiguous.
-/// @return JSON string with shape `{"symbol": "...", "members": [{"name": "...", "kind": "...", "access": "..."}]}`.
-/// @pre @ref SelectProject must have configured an active project before calling.
+/// @brief 列出指定类或结构体的直接基类与全部成员声明。
+/// @details 返回每个直接基类与成员的名称、类型类别（function、variable、typedef、enum、base）和 C++ 访问权限（public、protected、private）。
+/// @param typeName 类或结构体名称、限定名或索引 ID；未找到或存在歧义时抛出异常。
+/// @return JSON 字符串：`{"symbol": "...", "members": [{"name": "...", "kind": "...", "access": "..."}]}`。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
 /// @see AddMember
 /// @see FindSymbols
 /// @code{.cpp}
 /// std::string members = ReadTypeMembers("MyNamespace::MyClass");
 /// @endcode
-/// @par 中文
-/// 列出当前激活项目中指定类或结构体的直接基类与全部成员声明及其访问权限（JSON 字符串）。
 std::string ReadTypeMembers(std::string_view typeName);
 }

@@ -5,22 +5,15 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief Delete one or more C++ symbols (declarations, definitions, and attached docs) when unreferenced.
-/// @details Checks all project translation units via Clang for external references before modifying
-/// any file. References solely between symbols in the same batch do not block deletion. If external
-/// references remain, leaves files untouched and returns `"status": "referenced"` with every call site;
-/// otherwise deletes all matched spans directly on disk.
-/// @param targetsJson Either a single symbol name string or a JSON array of symbol names/signatures/IDs
-/// (e.g. `"MyNamespace::OldHelper"` or `["MyNamespace::A", "MyNamespace::B"]`).
-/// @return JSON string with shape `{"status": "applied", "files": [...], "diff": [...]}` on success,
-/// or `{"status": "referenced", "remaining_references": [{"path": "...", "line": 1, "symbol": "..."}]}` if still used.
-/// @pre @ref SelectProject must have configured an active project before calling.
+/// @brief 在确认无外部引用后删除一个或多个 C++ 符号及其声明、定义与注释。
+/// @details 删除前通过 Clang 检查全项目引用（同批次符号间的互相引用不阻塞删除）；若仍有外部引用则不改文件并返回全部引用位置，否则直接落盘删除。
+/// @param targetsJson 单个符号名字符串，或符号名/签名/索引 ID 的 JSON 数组。
+/// @return 删除成功返回 `{"status": "applied", "files": [...], "diff": [...]}`；仍有外部引用返回 `{"status": "referenced", "remaining_references": [{"path": "...", "line": 1, "symbol": "..."}]}`。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
 /// @see FindReferences
 /// @see DeleteCodeFragment
 /// @code{.cpp}
-/// std::string res = DeleteSymbols("[\"MyNamespace::LegacyHelper\"]");
+/// std::string res = DeleteSymbols("["MyNamespace::LegacyHelper"]");
 /// @endcode
-/// @par 中文
-/// 删除一个或多个 C++ 符号（含声明、定义与前置注释）。删除前通过 Clang 检查全项目引用：若仍存在外部引用则拒绝删除并返回全部引用点；若无外部引用则直接落盘删除。
 std::string DeleteSymbols(std::string_view targetsJson);
 }

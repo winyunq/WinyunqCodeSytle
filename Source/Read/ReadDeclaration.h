@@ -5,19 +5,15 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief Read the declaration text and source location of a C++ symbol in the active project.
-/// @details Resolves the symbol from the active project index and returns its compact declaration
-/// text together with the header/source file path and 1-based line number.
-/// @param symbol Symbol name, qualified name, signature, or index ID. Must uniquely identify one symbol;
-/// throws `std::runtime_error` if not found or ambiguous.
-/// @return JSON string with shape `{"symbol": "...", "path": "...", "line": 1, "declaration": "..."}`.
-/// @pre @ref SelectProject must have configured an active project before calling.
+/// @brief 读取指定 C++ 符号的声明文本及所在位置。
+/// @details 从当前项目索引中解析目标符号，返回精简声明文本以及声明所在的相对路径和 1-based 行号。
+/// @param symbol 符号名、限定名、签名或索引 ID，需唯一匹配；未找到或存在重载歧义时抛出异常。
+/// @return JSON 字符串：`{"symbol": "...", "path": "...", "line": 1, "declaration": "..."}`。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
 /// @see FindSymbols
 /// @see ReadDefinition
 /// @code{.cpp}
 /// std::string decl = ReadDeclaration("WinyunqCodeSytle::FindReferences");
 /// @endcode
-/// @par 中文
-/// 读取当前激活项目中指定 C++ 符号的声明文本及声明所在的相对文件路径与行号（JSON 字符串）。若符号不存在或存在未消歧重载则抛出异常。
 std::string ReadDeclaration(std::string_view symbol);
 }

@@ -5,19 +5,16 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief Replace one exact, uniquely matched C++ source fragment in a project file.
-/// @details Searches the target file for an exact match of `oldCode`. Fails if zero or multiple
-/// occurrences exist so edits never silently hit the wrong location; otherwise writes directly to disk.
-/// @param path File path relative to the active project root (must be under `Source/`).
-/// @param oldCode Exact existing source fragment to replace. Must appear exactly once in the file.
-/// @param newCode Replacement source text.
-/// @return JSON string with shape `{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`.
-/// @pre @ref SelectProject must have configured an active project before calling.
+/// @brief 在指定源文件中精确替换唯一匹配的代码片段并落盘。
+/// @details 要求 oldCode 在目标文件中恰好出现一次；未找到或匹配多处时直接报错拒绝，防止误改。
+/// @param path 相对于激活项目根目录的源文件路径。
+/// @param oldCode 待替换的精确源码片段，必须在文件中唯一匹配。
+/// @param newCode 替换后的新源码文本。
+/// @return JSON 字符串：`{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
 /// @see DeleteCodeFragment
 /// @code{.cpp}
 /// std::string res = EditSource("Source/App.cpp", "int Timeout = 10;", "int Timeout = 30;");
 /// @endcode
-/// @par 中文
-/// 在指定源文件中对唯一匹配的精确代码片段执行替换并直接落盘；若未匹配或匹配多处则报错拒绝，避免误改。
 std::string EditSource(std::string_view path, std::string_view oldCode, std::string_view newCode);
 }

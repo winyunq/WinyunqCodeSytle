@@ -1,0 +1,429 @@
+[
+  {
+    "id": "SelectProject:brief",
+    "source": "切换当前会话的全局激活项目根目录。",
+    "source_hash": "ad0a9b59d96c2dcdafa6f6d8d9bf1dbe44fe0cc047573c7067911aa5ca1a672d",
+    "translated_source_hash": "ad0a9b59d96c2dcdafa6f6d8d9bf1dbe44fe0cc047573c7067911aa5ca1a672d",
+    "translation": "Switch the active global project root for all subsequent MCP operations."
+  },
+  {
+    "id": "SelectProject:details",
+    "source": "更新全局项目上下文并清空上一项目的索引缓存。后续所有接口的文件路径默认相对于此根目录。",
+    "source_hash": "2636a4c9710047c2c20c46b13fe46efa15c9bb6e7241c61eb646295678bff382",
+    "translated_source_hash": "2636a4c9710047c2c20c46b13fe46efa15c9bb6e7241c61eb646295678bff382",
+    "translation": "Updates the global session project context and clears any cached symbol index from the previous project. All file paths accepted or returned by other APIs are relative to this root."
+  },
+  {
+    "id": "SelectProject:p_projectRoot",
+    "source": "目标 C++ 工程或插件的根目录路径，必须存在；为空或不存在时抛出异常。",
+    "source_hash": "da2f103eeca3da60301441eef1b5c5c1b376466d6ed52812581c4d08244711f8",
+    "translated_source_hash": "da2f103eeca3da60301441eef1b5c5c1b376466d6ed52812581c4d08244711f8",
+    "translation": "Path to the target C++ project or plugin root directory. Must exist on disk; throws std::runtime_error otherwise."
+  },
+  {
+    "id": "GenerateWebsite:brief",
+    "source": "为当前激活项目生成静态 API 文档网页。",
+    "source_hash": "8037afed1e7934de70df0e7935b21278fb249928a64db4d46a3d2e15e3b098e2",
+    "translated_source_hash": "8037afed1e7934de70df0e7935b21278fb249928a64db4d46a3d2e15e3b098e2",
+    "translation": "Generate the static API documentation website for the active project."
+  },
+  {
+    "id": "GenerateWebsite:details",
+    "source": "按 Docs/McpDocumentation.json 配置运行 Doxygen，并将多语言 HTML 渲染到 Saved/Documentation/Website；可选同步提交并推送到文档分支。",
+    "source_hash": "d367afff5446ad3c9425657fbd595acfcf34c2731778806a08e8ffeaece34b78",
+    "translated_source_hash": "d367afff5446ad3c9425657fbd595acfcf34c2731778806a08e8ffeaece34b78",
+    "translation": "Runs Doxygen according to Docs/McpDocumentation.json and renders multi-language HTML pages into Saved/Documentation/Website; optionally commits and pushes to the documentation branch."
+  },
+  {
+    "id": "GenerateWebsite:p_audience",
+    "source": "文档受众：\"user\" 导出公开头文件，\"developer\" 导出完整源码；为空时默认 \"developer\"。",
+    "source_hash": "f2005ee7e5ad7df133e4b0fa979bfdefe0506aee3311dd607b40033de2137783",
+    "translated_source_hash": "f2005ee7e5ad7df133e4b0fa979bfdefe0506aee3311dd607b40033de2137783",
+    "translation": "Target audience: \"user\" for public headers or \"developer\" for full sources. Defaults to \"developer\" when empty."
+  },
+  {
+    "id": "GenerateWebsite:p_publish",
+    "source": "为 true 时同步调用 PublishWebsite 提交并推送到配置的文档分支。",
+    "source_hash": "faadbcedd2c0719b2ddeb9714ba22f34fc8a14812e5de0ac2313f7c3de830ff0",
+    "translated_source_hash": "faadbcedd2c0719b2ddeb9714ba22f34fc8a14812e5de0ac2313f7c3de830ff0",
+    "translation": "When true, also commits and pushes the generated site via PublishWebsite."
+  },
+  {
+    "id": "PublishWebsite:brief",
+    "source": "将生成的 API 静态网页提交并推送到指定文档分支。",
+    "source_hash": "21415b3b6ee51bdf83f6dd4a2c7e15a3fcf4eb8e86212b083d97425321462bf2",
+    "translated_source_hash": "21415b3b6ee51bdf83f6dd4a2c7e15a3fcf4eb8e86212b083d97425321462bf2",
+    "translation": "Commit a generated API website directory to a documentation git branch and push it."
+  },
+  {
+    "id": "PublishWebsite:details",
+    "source": "在隔离的临时 git worktree 中替换目标分支快照并提交推送，不会触碰或污染当前工作区与暂存区。",
+    "source_hash": "65ebbaf8a412299367a587b81bd90c93f797cf528fed379bdb150c85c385cc50",
+    "translated_source_hash": "65ebbaf8a412299367a587b81bd90c93f797cf528fed379bdb150c85c385cc50",
+    "translation": "Operates in an isolated temporary git worktree so the caller's working tree and index are never modified."
+  },
+  {
+    "id": "PublishWebsite:p_outputDir",
+    "source": "已生成的网页目录路径（相对激活项目根目录或绝对路径）。",
+    "source_hash": "33a54671b0037869d26b56f3dee1eb41b21e9608e7ae12fcfc7c14a2a26621ed",
+    "translated_source_hash": "33a54671b0037869d26b56f3dee1eb41b21e9608e7ae12fcfc7c14a2a26621ed",
+    "translation": "Path to the generated website directory (relative to active project root or absolute)."
+  },
+  {
+    "id": "PublishWebsite:p_branch",
+    "source": "目标文档分支名；若分支尚不存在则自动创建孤立分支。",
+    "source_hash": "72636f2c5888c2aee255eadf9d9972a8e4c99f33ecaa485054474e14b0533ca9",
+    "translated_source_hash": "72636f2c5888c2aee255eadf9d9972a8e4c99f33ecaa485054474e14b0533ca9",
+    "translation": "Target git branch name; created as an orphan branch if it does not yet exist."
+  },
+  {
+    "id": "PublishWebsite:p_remoteName",
+    "source": "推送目标 git remote 名称，默认 \"origin\"。",
+    "source_hash": "5b72e1dc9e996c4b32dee42eb55fcb9461c86ed6321682fe7e8677820e1efc1e",
+    "translated_source_hash": "5b72e1dc9e996c4b32dee42eb55fcb9461c86ed6321682fe7e8677820e1efc1e",
+    "translation": "Git remote name to push to (defaults to \"origin\")."
+  },
+  {
+    "id": "FindReferences:brief",
+    "source": "检查当前激活项目中某个 C++ 符号是否被使用并返回全部引用点。",
+    "source_hash": "11a5f0e6a414e4d6cb39ccf7a9631fb5a7ea5eb4b554af74260877a5b94f1719",
+    "translated_source_hash": "11a5f0e6a414e4d6cb39ccf7a9631fb5a7ea5eb4b554af74260877a5b94f1719",
+    "translation": "Check whether a C++ symbol is referenced anywhere in the active project."
+  },
+  {
+    "id": "FindReferences:details",
+    "source": "通过 Clang AST 匹配全项目编译单元中的语义引用（函数调用、变量读写、成员访问、构造调用与类型引用），自动排除符号自身的声明与定义。",
+    "source_hash": "bd520b822d9fb1a0efec83418c0c38823ceae733c8aa171d48ca9c74dc9ea608",
+    "translated_source_hash": "bd520b822d9fb1a0efec83418c0c38823ceae733c8aa171d48ca9c74dc9ea608",
+    "translation": "Matches semantic AST usages (calls, variable reads/writes, member accesses, constructor invocations, and type references) across translation units via Clang, excluding the symbol's own declarations and definitions."
+  },
+  {
+    "id": "FindReferences:p_symbol",
+    "source": "符号短名（如 FindReferences）或限定名（如 WinyunqCodeSytle::FindReferences）；为空时抛出异常。",
+    "source_hash": "ead483c0b6519b846b892d21351a36f97ae4212895a6d3b66e020579e61e1549",
+    "translated_source_hash": "ead483c0b6519b846b892d21351a36f97ae4212895a6d3b66e020579e61e1549",
+    "translation": "Unqualified name (e.g. FindReferences) or qualified name (e.g. WinyunqCodeSytle::FindReferences). Throws std::runtime_error when empty."
+  },
+  {
+    "id": "FindSymbols:brief",
+    "source": "按短名、限定名、签名或索引 ID 搜索当前项目中的 C++ 符号。",
+    "source_hash": "533e9eb494fa594eae9065cea88bce36d70cb4d62f76de779531cf52acef0302",
+    "translated_source_hash": "533e9eb494fa594eae9065cea88bce36d70cb4d62f76de779531cf52acef0302",
+    "translation": "Search indexed C++ symbols in the active project by short name, qualified name, or signature."
+  },
+  {
+    "id": "FindSymbols:details",
+    "source": "扫描当前项目的 Doxygen 符号索引，返回所有去重后的匹配声明及其文件路径与行号，用于在读取或编辑前消歧重载。",
+    "source_hash": "06cb291d2f82469e7003f5a1732835266373eec1222dedd7d5810200422419ab",
+    "translated_source_hash": "06cb291d2f82469e7003f5a1732835266373eec1222dedd7d5810200422419ab",
+    "translation": "Scans the active project's Doxygen symbol index and returns all distinct matching declarations with their source locations so callers can disambiguate overloads."
+  },
+  {
+    "id": "FindSymbols:p_query",
+    "source": "符号短名、限定名、完整签名或索引 ID；为空时返回空数组。",
+    "source_hash": "63f8f1d1ccbf1c587d7d409e6484269907d357985ca7e4e3c92eeb2b90ff27a9",
+    "translated_source_hash": "63f8f1d1ccbf1c587d7d409e6484269907d357985ca7e4e3c92eeb2b90ff27a9",
+    "translation": "Short name, qualified name, full signature, or Doxygen symbol ID. Empty query returns an empty list."
+  },
+  {
+    "id": "ReadDeclaration:brief",
+    "source": "读取指定 C++ 符号的声明文本及所在位置。",
+    "source_hash": "d8ff9d13399e06d110409776951d00f1b13fe20fa633bb97fbdea6ca0cbe151a",
+    "translated_source_hash": "d8ff9d13399e06d110409776951d00f1b13fe20fa633bb97fbdea6ca0cbe151a",
+    "translation": "Read the declaration text and source location of a C++ symbol in the active project."
+  },
+  {
+    "id": "ReadDeclaration:details",
+    "source": "从当前项目索引中解析目标符号，返回精简声明文本以及声明所在的相对路径和 1-based 行号。",
+    "source_hash": "f4458938a8cc1a5ac665e7dea7236e4249925fa6b8068ed841d82d3281c0b28d",
+    "translated_source_hash": "f4458938a8cc1a5ac665e7dea7236e4249925fa6b8068ed841d82d3281c0b28d",
+    "translation": "Resolves the symbol from the active project index and returns its compact declaration text together with the file path and 1-based line number."
+  },
+  {
+    "id": "ReadDeclaration:p_symbol",
+    "source": "符号名、限定名、签名或索引 ID，需唯一匹配；未找到或存在重载歧义时抛出异常。",
+    "source_hash": "d61da943fca5372c50587650abf6ca8a49eb4527155c79515931b93a41c74300",
+    "translated_source_hash": "d61da943fca5372c50587650abf6ca8a49eb4527155c79515931b93a41c74300",
+    "translation": "Symbol name, qualified name, signature, or index ID. Must uniquely identify one symbol; throws std::runtime_error if not found or ambiguous."
+  },
+  {
+    "id": "ReadDefinition:brief",
+    "source": "读取指定 C++ 符号的完整定义源码及起止行号。",
+    "source_hash": "519cd2da3463b1e141318aff36464fe4f8254778896a95bb6df79c1212a155f5",
+    "translated_source_hash": "519cd2da3463b1e141318aff36464fe4f8254778896a95bb6df79c1212a155f5",
+    "translation": "Read the full source definition of a C++ symbol in the active project."
+  },
+  {
+    "id": "ReadDefinition:details",
+    "source": "从定义所在源文件提取完整实现代码和起止行范围，便于在修改函数体前直接获取精确源码。",
+    "source_hash": "93b3db0fd952f9258a1e21bd7fcd968f370a91f10ace4629307acb6cd63afc74",
+    "translated_source_hash": "93b3db0fd952f9258a1e21bd7fcd968f370a91f10ace4629307acb6cd63afc74",
+    "translation": "Extracts the complete implementation body and line range from the source file where the symbol is defined."
+  },
+  {
+    "id": "ReadDefinition:p_symbol",
+    "source": "符号名、限定名、签名或索引 ID，需唯一匹配；无定义或存在重载歧义时抛出异常。",
+    "source_hash": "2d585169069f0be9bd13c1863e401c1d00bc87106a465ac42dff6adee7b4825d",
+    "translated_source_hash": "2d585169069f0be9bd13c1863e401c1d00bc87106a465ac42dff6adee7b4825d",
+    "translation": "Symbol name, qualified name, signature, or index ID. Must uniquely identify one symbol; throws if missing or ambiguous."
+  },
+  {
+    "id": "ReadDocumentation:brief",
+    "source": "读取指定 C++ 符号的结构化 Doxygen 注释。",
+    "source_hash": "2a0e4fd2726fe2430224cb392240e98cded26d2f66d0c7832ea471aeb73432db",
+    "translated_source_hash": "2a0e4fd2726fe2430224cb392240e98cded26d2f66d0c7832ea471aeb73432db",
+    "translation": "Read structured Doxygen documentation attached to a C++ symbol in the active project."
+  },
+  {
+    "id": "ReadDocumentation:details",
+    "source": "返回目标符号已解析的摘要、详情段落、参数与返回值说明等结构化文档内容。",
+    "source_hash": "98ae6735ea65310ec98e78217565582a04c74906b4a2e8c2846cdba95f397ad3",
+    "translated_source_hash": "98ae6735ea65310ec98e78217565582a04c74906b4a2e8c2846cdba95f397ad3",
+    "translation": "Returns the parsed brief summary, detailed paragraphs, parameters, and return descriptions for the target symbol."
+  },
+  {
+    "id": "ReadDocumentation:p_symbol",
+    "source": "符号名、限定名、签名或索引 ID，需唯一匹配。",
+    "source_hash": "b4f77b678e5c03340ea802765b56355f3774b6f189e28c4f6c2317a2d0a57470",
+    "translated_source_hash": "b4f77b678e5c03340ea802765b56355f3774b6f189e28c4f6c2317a2d0a57470",
+    "translation": "Symbol name, qualified name, signature, or index ID. Must uniquely identify one symbol."
+  },
+  {
+    "id": "ReadTypeMembers:brief",
+    "source": "列出指定类或结构体的直接基类与全部成员声明。",
+    "source_hash": "5cf369d115d56e7d8bbc8b533a279edb73a122c20d068a369dfd45885daa2bdc",
+    "translated_source_hash": "5cf369d115d56e7d8bbc8b533a279edb73a122c20d068a369dfd45885daa2bdc",
+    "translation": "List direct base types and declared members of a C++ class or struct in the active project."
+  },
+  {
+    "id": "ReadTypeMembers:details",
+    "source": "返回每个直接基类与成员的名称、类型类别（function、variable、typedef、enum、base）和 C++ 访问权限（public、protected、private）。",
+    "source_hash": "def6a4f20ebb9d63c66892a8e161a54b633a3c3f323f179c12665cf0f4da9a44",
+    "translated_source_hash": "def6a4f20ebb9d63c66892a8e161a54b633a3c3f323f179c12665cf0f4da9a44",
+    "translation": "Returns every direct base class and member declaration along with its kind and C++ access level."
+  },
+  {
+    "id": "ReadTypeMembers:p_typeName",
+    "source": "类或结构体名称、限定名或索引 ID；未找到或存在歧义时抛出异常。",
+    "source_hash": "3a2df6d6a4c704fad5a016c87c96fc6075e23c917b7b0cdfe64d39b98d2b481a",
+    "translated_source_hash": "3a2df6d6a4c704fad5a016c87c96fc6075e23c917b7b0cdfe64d39b98d2b481a",
+    "translation": "Class or struct name, qualified name, or index ID. Throws std::runtime_error if not found or ambiguous."
+  },
+  {
+    "id": "EditDocumentation:brief",
+    "source": "以结构化 JSON 原地更新指定 C++ 符号的 Doxygen 注释并落盘。",
+    "source_hash": "6e7d634cd4314b931b129e7fe8bbe8c4e369a32862a133eb1223a3fad7346439",
+    "translated_source_hash": "6e7d634cd4314b931b129e7fe8bbe8c4e369a32862a133eb1223a3fad7346439",
+    "translation": "Insert or update structured Doxygen documentation fields on a C++ symbol."
+  },
+  {
+    "id": "EditDocumentation:details",
+    "source": "将 fieldsJson 中的每个键直接映射为对应的 @<key> 标签（无字段白名单）：字符串生成单条标签，数组生成多条同名标签，对象生成键值标签（如 @param 名称 说明）。",
+    "source_hash": "a1e34cd4b2116ba6d7574f76210bb48a82214e5dbbbf743403fd5d41bba33424",
+    "translated_source_hash": "a1e34cd4b2116ba6d7574f76210bb48a82214e5dbbbf743403fd5d41bba33424",
+    "translation": "Maps every key in fieldsJson directly to the corresponding @<key> Doxygen tag without any hardcoded whitelist: strings emit single tags, arrays emit repeated tags, and objects emit keyed tags."
+  },
+  {
+    "id": "EditDocumentation:p_symbol",
+    "source": "目标符号名、限定名、签名或索引 ID，需唯一匹配。",
+    "source_hash": "b4cd74689a37cd397c2176191f049671e48eabab21a4214b51988adebf5e7265",
+    "translated_source_hash": "b4cd74689a37cd397c2176191f049671e48eabab21a4214b51988adebf5e7265",
+    "translation": "Target symbol name, qualified name, signature, or index ID. Must uniquely resolve to one symbol."
+  },
+  {
+    "id": "EditDocumentation:p_fieldsJson",
+    "source": "非空 JSON 对象，键为任意合法 Doxygen 标签名，值为字符串、字符串数组或键值对象。",
+    "source_hash": "28298ac1d63bfe30f2276b7d671467a1f95f462e528370aac7ab3f1d3713261e",
+    "translated_source_hash": "28298ac1d63bfe30f2276b7d671467a1f95f462e528370aac7ab3f1d3713261e",
+    "translation": "Non-empty JSON object mapping Doxygen tag names to string, string-array, or key-value object payloads."
+  },
+  {
+    "id": "EditFunctionSignature:brief",
+    "source": "同步修改指定 C++ 函数的声明与定义参数签名并落盘。",
+    "source_hash": "33f8c969b6a9533bb802fffe95abb83a83f8dc1a293afa96ca327f6d085fc86f",
+    "translated_source_hash": "33f8c969b6a9533bb802fffe95abb83a83f8dc1a293afa96ca327f6d085fc86f",
+    "translation": "Update a C++ function's parameter signature across its declaration and definition."
+  },
+  {
+    "id": "EditFunctionSignature:details",
+    "source": "基于 Clang AST 边界同步更新头文件声明与源文件定义中的参数增删改，并自动清理已移除参数的 @param 注释。",
+    "source_hash": "29fcc9b50b537e5da5f46662cb9acef633a1eaeccb62a3688652af5760dcb3a8",
+    "translated_source_hash": "29fcc9b50b537e5da5f46662cb9acef633a1eaeccb62a3688652af5760dcb3a8",
+    "translation": "Applies structured parameter additions, removals, or updates using Clang AST bounds so both declaration and definition stay synchronized."
+  },
+  {
+    "id": "EditFunctionSignature:p_symbol",
+    "source": "目标函数名、限定名、签名或索引 ID。",
+    "source_hash": "e308a08b94cf00fe43fcfbb821e233dd20ea1f513cf87952a0ef756d53a73604",
+    "translated_source_hash": "e308a08b94cf00fe43fcfbb821e233dd20ea1f513cf87952a0ef756d53a73604",
+    "translation": "Target function name, qualified name, signature, or index ID."
+  },
+  {
+    "id": "EditFunctionSignature:p_signatureJson",
+    "source": "描述参数变更的 JSON 对象（如新增、删除或替换参数）。",
+    "source_hash": "0ae56d20edcfed8e1fe824f67ef880ca87ce2d0ccec5d1a46e81ee0ce5f2b62c",
+    "translated_source_hash": "0ae56d20edcfed8e1fe824f67ef880ca87ce2d0ccec5d1a46e81ee0ce5f2b62c",
+    "translation": "JSON object specifying signature changes (add, remove, or replace parameters)."
+  },
+  {
+    "id": "EditFunctionBody:brief",
+    "source": "替换指定 C++ 函数的完整函数体并落盘。",
+    "source_hash": "9570185b990b8a4969589db50fb46efa66a9766c9ea6d828cb3c182a8b30df55",
+    "translated_source_hash": "9570185b990b8a4969589db50fb46efa66a9766c9ea6d828cb3c182a8b30df55",
+    "translation": "Replace the full implementation body of an existing C++ function."
+  },
+  {
+    "id": "EditFunctionBody:details",
+    "source": "结合索引行范围与 Clang AST 精确定位函数体花括号边界并原地替换，保留周边格式。",
+    "source_hash": "531e70debd3bce8944bac3b291259d0ddc156b51389dac93818ac91cadfc9b8c",
+    "translated_source_hash": "531e70debd3bce8944bac3b291259d0ddc156b51389dac93818ac91cadfc9b8c",
+    "translation": "Locates the function's brace body range and replaces it directly on disk while preserving surrounding formatting."
+  },
+  {
+    "id": "EditFunctionBody:p_symbol",
+    "source": "目标函数名、限定名、签名或索引 ID。",
+    "source_hash": "e308a08b94cf00fe43fcfbb821e233dd20ea1f513cf87952a0ef756d53a73604",
+    "translated_source_hash": "e308a08b94cf00fe43fcfbb821e233dd20ea1f513cf87952a0ef756d53a73604",
+    "translation": "Target function name, qualified name, signature, or index ID."
+  },
+  {
+    "id": "EditFunctionBody:p_body",
+    "source": "替换后的完整函数体文本（包含外层花括号）。",
+    "source_hash": "00929b6c4a1ca27d23f6a7e3d97dba53d6bfd66222f86b5f5b5d651c4e9a292f",
+    "translated_source_hash": "00929b6c4a1ca27d23f6a7e3d97dba53d6bfd66222f86b5f5b5d651c4e9a292f",
+    "translation": "Replacement C++ function body including outer braces."
+  },
+  {
+    "id": "AddMember:brief",
+    "source": "在指定类或结构体内新增一条成员声明并落盘。",
+    "source_hash": "3f0a9d91968e899541c0c55dd125d429994ccea91d22525279206d59d504ad73",
+    "translated_source_hash": "3f0a9d91968e899541c0c55dd125d429994ccea91d22525279206d59d504ad73",
+    "translation": "Append a new member declaration inside an existing C++ class or struct."
+  },
+  {
+    "id": "AddMember:details",
+    "source": "通过 Clang AST 定位类体闭合位置并按原有缩进插入成员声明，落盘前校验更新后的语法有效性。",
+    "source_hash": "c6bff47ebdfbad6631a763292594b9568cfd7eef417a1bf7cd6e5435302be9bc",
+    "translated_source_hash": "c6bff47ebdfbad6631a763292594b9568cfd7eef417a1bf7cd6e5435302be9bc",
+    "translation": "Uses Clang AST to locate the class closing brace, inserts the member declaration with matching indentation, and verifies parsing before writing."
+  },
+  {
+    "id": "AddMember:p_typeName",
+    "source": "目标类或结构体名称、限定名或索引 ID。",
+    "source_hash": "2b180b64dd8fda6a75aa5353bee882792ef8130c190f1c438429877e0032f3e2",
+    "translated_source_hash": "2b180b64dd8fda6a75aa5353bee882792ef8130c190f1c438429877e0032f3e2",
+    "translation": "Target class or struct name, qualified name, or index ID."
+  },
+  {
+    "id": "AddMember:p_declaration",
+    "source": "待插入的完整 C++ 成员声明（如 int MaxRetries = 3;）。",
+    "source_hash": "8039306d308ee9cd148e9458d94114f34460ad8665f53899464e1da36ba1c879",
+    "translated_source_hash": "8039306d308ee9cd148e9458d94114f34460ad8665f53899464e1da36ba1c879",
+    "translation": "Complete C++ member declaration to insert."
+  },
+  {
+    "id": "EditSource:brief",
+    "source": "在指定源文件中精确替换唯一匹配的代码片段并落盘。",
+    "source_hash": "972862d53bcdaf913fe1ea9b4264be0280270ed767d59a5f2a9c97af371e9178",
+    "translated_source_hash": "972862d53bcdaf913fe1ea9b4264be0280270ed767d59a5f2a9c97af371e9178",
+    "translation": "Replace one exact, uniquely matched C++ source fragment in a project file."
+  },
+  {
+    "id": "EditSource:details",
+    "source": "要求 oldCode 在目标文件中恰好出现一次；未找到或匹配多处时直接报错拒绝，防止误改。",
+    "source_hash": "fb7d3d6b72483fb4b8d33bc54fda35d7cffb46fa2854ffdbbb88cbb5fddac255",
+    "translated_source_hash": "fb7d3d6b72483fb4b8d33bc54fda35d7cffb46fa2854ffdbbb88cbb5fddac255",
+    "translation": "Searches the target file for an exact match of oldCode and fails if zero or multiple occurrences exist."
+  },
+  {
+    "id": "EditSource:p_path",
+    "source": "相对于激活项目根目录的源文件路径。",
+    "source_hash": "82e8228f292d84227d8af1548ded5415f08f529a638228586d9b4f4741ea1693",
+    "translated_source_hash": "82e8228f292d84227d8af1548ded5415f08f529a638228586d9b4f4741ea1693",
+    "translation": "File path relative to the active project root."
+  },
+  {
+    "id": "EditSource:p_oldCode",
+    "source": "待替换的精确源码片段，必须在文件中唯一匹配。",
+    "source_hash": "12085cb6841fe3dad2476f78f83511d0476062e5f62de4c4b9cc722ea2b5b145",
+    "translated_source_hash": "12085cb6841fe3dad2476f78f83511d0476062e5f62de4c4b9cc722ea2b5b145",
+    "translation": "Exact existing source fragment to replace. Must appear exactly once."
+  },
+  {
+    "id": "EditSource:p_newCode",
+    "source": "替换后的新源码文本。",
+    "source_hash": "043ac81e2be730f099d8071ec1cc80912450052caebbee83fdf71c6108b256b0",
+    "translated_source_hash": "043ac81e2be730f099d8071ec1cc80912450052caebbee83fdf71c6108b256b0",
+    "translation": "Replacement source text."
+  },
+  {
+    "id": "DeleteCodeFragment:brief",
+    "source": "从指定源文件中删除唯一匹配的精确代码片段并落盘。",
+    "source_hash": "5785eb3bea2e8d7bd7b7de74a6c5c9b4a76148ffe02bf6d9e4f74d2b0d3b9ba6",
+    "translated_source_hash": "5785eb3bea2e8d7bd7b7de74a6c5c9b4a76148ffe02bf6d9e4f74d2b0d3b9ba6",
+    "translation": "Remove one exact, uniquely matched C++ source fragment from a project file."
+  },
+  {
+    "id": "DeleteCodeFragment:details",
+    "source": "确认 code 在目标文件中唯一匹配后直接删除落盘；未找到或匹配多处时抛出异常。",
+    "source_hash": "bb3b9f37a01c15ae0fca9c0f14b6ea5646b54d614a41197ff0c61bdf0b069aa7",
+    "translated_source_hash": "bb3b9f37a01c15ae0fca9c0f14b6ea5646b54d614a41197ff0c61bdf0b069aa7",
+    "translation": "Verifies that code appears exactly once in path before deleting it directly on disk."
+  },
+  {
+    "id": "DeleteCodeFragment:p_path",
+    "source": "相对于激活项目根目录的源文件路径。",
+    "source_hash": "82e8228f292d84227d8af1548ded5415f08f529a638228586d9b4f4741ea1693",
+    "translated_source_hash": "82e8228f292d84227d8af1548ded5415f08f529a638228586d9b4f4741ea1693",
+    "translation": "File path relative to the active project root."
+  },
+  {
+    "id": "DeleteCodeFragment:p_code",
+    "source": "待删除的精确源码片段，必须在文件中唯一匹配。",
+    "source_hash": "ad3334e9743c712a08568b8297a5590adb44e7ddcc3a5aab70057cf99deb6db4",
+    "translated_source_hash": "ad3334e9743c712a08568b8297a5590adb44e7ddcc3a5aab70057cf99deb6db4",
+    "translation": "Exact source fragment to remove. Must match uniquely."
+  },
+  {
+    "id": "DeleteDocumentation:brief",
+    "source": "删除指定 C++ 符号声明前的整段连续 Doxygen 注释并落盘。",
+    "source_hash": "f0d412bc429e8b59db789deb2860e0def30314e1883c571c25532603e0c4668a",
+    "translated_source_hash": "f0d412bc429e8b59db789deb2860e0def30314e1883c571c25532603e0c4668a",
+    "translation": "Delete the contiguous Doxygen documentation block attached to a C++ symbol."
+  },
+  {
+    "id": "DeleteDocumentation:details",
+    "source": "移除声明前紧邻的连续文档注释块，自动保留 UFUNCTION/UPROPERTY 等 UE 反射宏。",
+    "source_hash": "da1b149b86acffacb80da5ee85d97e21e4fca1b15c08053e7a597df34147627e",
+    "translated_source_hash": "da1b149b86acffacb80da5ee85d97e21e4fca1b15c08053e7a597df34147627e",
+    "translation": "Removes the comment block immediately preceding the symbol's declaration while preserving UE reflection macros."
+  },
+  {
+    "id": "DeleteDocumentation:p_symbol",
+    "source": "目标符号名、限定名、签名或索引 ID，需唯一匹配。",
+    "source_hash": "b4cd74689a37cd397c2176191f049671e48eabab21a4214b51988adebf5e7265",
+    "translated_source_hash": "b4cd74689a37cd397c2176191f049671e48eabab21a4214b51988adebf5e7265",
+    "translation": "Target symbol name, qualified name, signature, or index ID. Must uniquely resolve to one symbol."
+  },
+  {
+    "id": "DeleteSymbols:brief",
+    "source": "在确认无外部引用后删除一个或多个 C++ 符号及其声明、定义与注释。",
+    "source_hash": "527aaafdb2b1d2d760c6e760a2cf2ce88df8b6475672fc6294ed15395d582975",
+    "translated_source_hash": "527aaafdb2b1d2d760c6e760a2cf2ce88df8b6475672fc6294ed15395d582975",
+    "translation": "Delete one or more C++ symbols (declarations, definitions, and attached docs) when unreferenced."
+  },
+  {
+    "id": "DeleteSymbols:details",
+    "source": "删除前通过 Clang 检查全项目引用（同批次符号间的互相引用不阻塞删除）；若仍有外部引用则不改文件并返回全部引用位置，否则直接落盘删除。",
+    "source_hash": "c41bc995bbf7864c6a678fb4554cca3906bba3081d1f4a54018f5fd817f35a5f",
+    "translated_source_hash": "c41bc995bbf7864c6a678fb4554cca3906bba3081d1f4a54018f5fd817f35a5f",
+    "translation": "Checks all project translation units via Clang for external references before modifying files. Batch-internal references do not block deletion."
+  },
+  {
+    "id": "DeleteSymbols:p_targetsJson",
+    "source": "单个符号名字符串，或符号名/签名/索引 ID 的 JSON 数组。",
+    "source_hash": "f77bd09820f8d07f6857fe7cf3bd4bac59a18e70f447d4e14202fd1cadee8f4b",
+    "translated_source_hash": "f77bd09820f8d07f6857fe7cf3bd4bac59a18e70f447d4e14202fd1cadee8f4b",
+    "translation": "Either a single symbol name string or a JSON array of symbol names/signatures/IDs."
+  }
+]

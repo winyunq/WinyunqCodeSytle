@@ -5,19 +5,17 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief Remove one exact, uniquely matched C++ source fragment from a project file.
-/// @details Verifies that `code` appears exactly once in `path` before deleting it directly on disk.
-/// Throws `std::runtime_error` if zero or multiple matches exist.
-/// @param path File path relative to the active project root.
-/// @param code Exact source fragment to remove. Must match uniquely.
-/// @return JSON string with shape `{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`.
-/// @pre @ref SelectProject must have configured an active project before calling.
+/// @brief 从指定源文件中删除唯一匹配的精确代码片段并落盘。
+/// @details 确认 code 在目标文件中唯一匹配后直接删除落盘；未找到或匹配多处时抛出异常。
+/// @param path 相对于激活项目根目录的源文件路径。
+/// @param code 待删除的精确源码片段，必须在文件中唯一匹配。
+/// @return JSON 字符串：`{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
 /// @see EditSource
 /// @see DeleteSymbols
 /// @code{.cpp}
-/// std::string res = DeleteCodeFragment("Source/App.cpp", "#include \"Unused.h\"\n");
+/// std::string res = DeleteCodeFragment("Source/App.cpp", "#include "Unused.h"
+");
 /// @endcode
-/// @par 中文
-/// 从指定源文件中删除唯一匹配的精确代码片段并直接落盘，返回变更 diff（JSON 字符串）。
 std::string DeleteCodeFragment(std::string_view path, std::string_view code);
 }

@@ -5,25 +5,16 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief Check whether a C++ symbol is referenced anywhere in the active project.
-/// @details Matches semantic AST usages (calls, variable reads/writes, member accesses,
-/// constructor invocations, and type references) across translation units via Clang,
-/// excluding the symbol's own declarations and definitions.
-/// @param symbol Unqualified name (e.g. `FindReferences`) or qualified name
-/// (e.g. `WinyunqCodeSytle::FindReferences`). Throws `std::runtime_error` when empty.
-/// @return JSON string with shape `{"symbol": "...", "used": true|false, "references": [{"file": "...", "line": 1, "column": 1}]}`.
-/// Usage sites are sorted by `(file, line, column)` and deduplicated; `"used": false` with an empty `"references"` array means the symbol is unused.
-/// @pre @ref SelectProject must have configured an active project before calling.
-/// @note Uses `compile_commands.json` at the project root when present; otherwise
-/// falls back to C++17 parsing against `Source/`.
-/// @warning Requires `clang-query` alongside the Clang toolchain; throws
-/// `std::runtime_error` if a translation unit fails to parse.
+/// @brief 检查当前激活项目中某个 C++ 符号是否被使用并返回全部引用点。
+/// @details 通过 Clang AST 匹配全项目编译单元中的语义引用（函数调用、变量读写、成员访问、构造调用与类型引用），自动排除符号自身的声明与定义。
+/// @param symbol 符号短名（如 FindReferences）或限定名（如 WinyunqCodeSytle::FindReferences）；为空时抛出异常。
+/// @return JSON 字符串：`{"symbol": "...", "used": true|false, "references": [{"file": "...", "line": 1, "column": 1}]}`；按 (file, line, column) 排序去重，used 为 false 即未被使用。
+/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
+/// @note 根目录存在 compile_commands.json 时优先使用，否则按 C++17 与 Source/ 目录解析。
+/// @warning 需要与 Clang 工具链配套的 clang-query；编译单元解析失败时抛出 std::runtime_error。
 /// @see FindSymbols
 /// @code{.cpp}
 /// std::string result = FindReferences("WinyunqCodeSytle::FindReferences");
 /// @endcode
-/// @par 中文
-/// 检查当前激活项目中某个 C++ 符号是否被使用，直接返回包含所有 Clang AST 引用点的 JSON 字符串
-/// （含函数调用、成员访问、构造与类型引用，自动排除自身声明与定义）。`"used": false` 且 `"references"` 为空即表示未被使用。
 std::string FindReferences(std::string_view symbol);
 }
