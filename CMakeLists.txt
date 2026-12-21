@@ -17,6 +17,7 @@ add_library(WinyunqCodeSytleCore
     Source/Authorization/SourceWriteAuthorization.cpp
     Source/Configure/NativeProject.cpp
     Source/Configure/GenerateWebsite.cpp
+    Source/Configure/PublishWebsite.cpp
     Source/Read/FindSymbols.cpp
     Source/Read/ReadDeclaration.cpp
     Source/Read/ReadDefinition.cpp

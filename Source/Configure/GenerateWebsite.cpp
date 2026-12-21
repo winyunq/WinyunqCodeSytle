@@ -1,4 +1,5 @@
 #include "GenerateWebsite.h"
+#include "PublishWebsite.h"
 #include "WebsiteStyle.h"
 
 #include <algorithm>
@@ -632,9 +633,10 @@ Website ReadIndex(const NativeProject& project, const fs::path& index, std::vect
         fs::path parent;
         for (const auto& directory : relative.parent_path())
         {
-            parent /= directory;
+            // A folder only belongs in the route when it separates its siblings; a lone chain such as Source/Module/Public is just convention.
             if (children.at(parent).size() > 1)
                 route /= directory;
+            parent /= directory;
         }
         route /= relative.filename();
         ++stems[fs::path(route).replace_extension()];
@@ -1013,7 +1015,7 @@ std::string FileLinks(const Website& website, const Group& group, const std::str
         if (!group.Files.count(page.File))
             continue;
         auto* folder = &tree;
-        const auto directory = fs::u8path(page.Path).parent_path();
+        const auto directory = group.Id.empty() ? fs::u8path(page.Path).parent_path() : fs::path();
         for (const auto& component : directory)
             if (component != ".")
                 folder = &folder->Subfolders[component.u8string()];
@@ -1056,13 +1058,11 @@ std::string PageHtml(const Website& website, const Language& language, const std
             continue;
         }
         const bool selected = &item == group;
-        const auto link = "<a class=\"nav-item" + std::string(selected ? " active" : "") + "\" href=\"" + root + item.Id +
-            ".html\"><span>" + Escape(GroupTitle(item, language)) + "</span></a>";
-        const auto children = selected && std::count_if(website.Pages.begin(), website.Pages.end(), [&](const auto& file) {
-            return item.Files.count(file.File) != 0;
-        }) > 1 ? FileLinks(website, item, current, words) : "";
-        navigation += children.empty() ? link : "<details class=\"nav-group\" open><summary>" + link +
-            "</summary>" + children + "</details>";
+        const auto label = Escape(GroupTitle(item, language));
+        const auto links = FileLinks(website, item, current, words);
+        navigation += links.empty() ? "<span class=\"nav-item\">" + label + "</span>" :
+            std::string("<details class=\"nav-group\"") + (selected ? " open" : "") + "><summary><span class=\"nav-item" +
+            (selected ? " active" : "") + "\">" + label + "</span></summary>" + links + "</details>";
     }
     std::string locales;
     for (const auto& locale : languages)
@@ -1224,12 +1224,10 @@ void Render(const NativeProject& project, const Website& website, const json& co
         std::string homeToc;
         if (namedGroups)
         {
-            listings = "<h2 class=\"section-heading\" id=\"folders\">" + std::string(words.Start) + "</h2><div class=\"family-grid\">";
+            listings = "<h2 class=\"section-heading\" id=\"folders\">" + std::string(words.Start) + "</h2>";
             for (const auto& group : website.Groups)
                 if (!group.Id.empty())
-                    listings += "<a class=\"family-card\" href=\"" + group.Id + ".html\"><h2>" + Escape(GroupTitle(group, language)) +
-                        "</h2><span class=\"card-link\">" + words.Open + " →</span></a>";
-            listings += "</div>";
+                    listings += "<h3>" + Escape(GroupTitle(group, language)) + "</h3>" + FileLinks(website, group, "index.html", words);
             homeToc = "<a href=\"#folders\">" + std::string(words.Start) + "</a>";
         }
         for (const auto& group : website.Groups)
@@ -1258,17 +1256,6 @@ void Render(const NativeProject& project, const Website& website, const json& co
         std::set<fs::path> expected{directory / "index.html"};
         for (const auto& group : website.Groups)
         {
-            if (!group.Id.empty())
-            {
-                const auto label = GroupTitle(group, language);
-                const auto heading = "<section class=\"page-heading\" id=\"overview\"><h1>" + Escape(label) + "</h1></section>";
-                const auto route = group.Id + ".html";
-                const auto links = FileLinks(website, group, route, words);
-                const auto groupFile = directory / route;
-                Write(project.Resolve(groupFile), PageHtml(website, language, languages, title, version, route, label, &group,
-                    heading + (links.empty() ? "<p>" + std::string(words.Empty) + "</p>" : links), "", search, styleVersion));
-                expected.insert(groupFile);
-            }
             for (const auto& page : website.Pages)
             {
                 if (!group.Files.count(page.File))
@@ -1356,7 +1343,8 @@ bool Published(pugi::xml_node node)
                != std::string::npos;
 }
 
-nlohmann::json GenerateWebsite(NativeProject& project, const nlohmann::json& profile, const std::string& audience)
+nlohmann::json GenerateWebsite(NativeProject& project, const nlohmann::json& profile, const std::string& audience,
+                               bool publish)
 {
     if (audience != "both" && audience != "user" && audience != "developer")
         throw std::runtime_error("Choose the user, developer, or both website audiences.");
@@ -1433,6 +1421,9 @@ nlohmann::json GenerateWebsite(NativeProject& project, const nlohmann::json& pro
                 fs::remove(legacy);
         }
     }
+    if (publish)
+        result["publication"] = PublishWebsite(project, output, config.value("branch", "Documentation"),
+                                                   config.value("remote", "origin"));
     return result;
 }
 }

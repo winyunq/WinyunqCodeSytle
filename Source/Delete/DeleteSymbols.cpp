@@ -85,6 +85,8 @@ SymbolDeletion PreviewSymbolDeletion(const NativeProject& project, const fs::pat
                         throw std::runtime_error("The selected variable shares a declaration with another object.");
                 }
             }
+            if (symbol.Kind == "variable")
+                start = FindLeadingPropertyAnnotation(std::string_view(source).substr(0, start));
             const auto previous = start ? source.rfind('\n', start - 1) : std::string::npos;
             const auto line = previous == std::string::npos ? 0 : previous + 1;
             if (source.find_first_not_of(" \t", line) == start)

@@ -1,8 +1,12 @@
 #include "EditSource.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
 #include <fstream>
 #include <stdexcept>
 #include <system_error>
+#include <vector>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -11,6 +15,365 @@
 
 namespace WinyunqCodeSytle
 {
+namespace
+{
+using Index = std::ptrdiff_t;
+enum class Change { Keep, Remove, Add };
+
+enum class TokenKind { Code, Directive, LineComment, BlockComment, Continuation };
+
+struct Token
+{
+    std::string_view Text;
+    TokenKind Kind;
+    bool Separated;
+
+    bool operator==(const Token& other) const { return Text == other.Text && Kind == other.Kind; }
+};
+
+bool WordCharacter(char ch)
+{
+    const auto byte = static_cast<unsigned char>(ch);
+    return std::isalnum(byte) || ch == '_' || byte >= 128;
+}
+
+std::size_t LogicalLineEnd(std::string_view source)
+{
+    for (auto end = source.find('\n'); end != std::string_view::npos; end = source.find('\n', end + 1))
+    {
+        const auto last = end && source[end - 1] == '\r' ? end - 1 : end;
+        if (!last || source[last - 1] != '\\')
+            return last;
+    }
+    return source.size();
+}
+
+std::size_t LiteralSize(std::string_view source)
+{
+    std::size_t start = 0;
+    if (source.substr(0, 2) == "u8")
+        start = 2;
+    else if (source.front() == 'u' || source.front() == 'U' || source.front() == 'L')
+        start = 1;
+    if (start == source.size())
+        return 0;
+
+    std::size_t end = 0;
+    if (source.substr(start, 2) == "R\"")
+    {
+        const auto open = source.find('(', start + 2);
+        if (open == std::string_view::npos)
+            return source.size();
+        const auto close = ')' + std::string(source.substr(start + 2, open - start - 2)) + '"';
+        const auto closing = source.find(close, open + 1);
+        end = closing == std::string_view::npos ? source.size() : closing + close.size();
+    }
+    else if (const auto quote = source[start]; quote == '"' || quote == '\'')
+    {
+        end = start + 1;
+        while (end < source.size())
+        {
+            const auto ch = source[end++];
+            if (ch == quote)
+                break;
+            if (ch == '\\' && end < source.size())
+                ++end;
+        }
+    }
+    else
+        return 0;
+
+    while (end < source.size() && WordCharacter(source[end]))
+        ++end;
+    return end;
+}
+
+std::size_t TokenSize(std::string_view source)
+{
+    if (const auto literal = LiteralSize(source))
+        return literal;
+    if (source.substr(0, 2) == "//")
+        return LogicalLineEnd(source);
+    if (source.substr(0, 2) == "/*")
+    {
+        const auto end = source.find("*/", 2);
+        return end == std::string_view::npos ? source.size() : end + 2;
+    }
+    const auto digit = [](unsigned char ch) { return std::isdigit(ch) != 0; };
+    if (digit(source.front()) || (source.front() == '.' && source.size() > 1 && digit(source[1])))
+    {
+        std::size_t end = 1;
+        for (; end < source.size(); ++end)
+        {
+            const char ch = source[end];
+            if (WordCharacter(ch) || ch == '.' || (ch == '\'' && end + 1 < source.size() && WordCharacter(source[end + 1])) ||
+                ((ch == '+' || ch == '-') && std::string_view("eEpP").find(source[end - 1]) != std::string_view::npos))
+                continue;
+            break;
+        }
+        return end;
+    }
+    if (WordCharacter(source.front()))
+    {
+        std::size_t end = 1;
+        while (end < source.size() && WordCharacter(source[end]))
+            ++end;
+        return end;
+    }
+    if (source.substr(0, 3) == "<::" && (source.size() == 3 || (source[3] != ':' && source[3] != '>')))
+        return 1;
+    for (const std::string_view op : {"%:%:", "<<=", ">>=", "<=>", "->*", "...", "::", ".*", "->", "++", "--", "<<", ">>",
+                                     "<=", ">=", "==", "!=", "&&", "||", "*=", "/=", "%=", "+=", "-=", "&=", "^=", "|=",
+                                     "##", "<:", ":>", "<%", "%>", "%:"})
+        if (source.substr(0, op.size()) == op)
+            return op.size();
+    return 1;
+}
+
+std::vector<Token> SourceTokens(std::string_view source)
+{
+    std::vector<Token> tokens;
+    bool lineStart = true;
+    while (!source.empty())
+    {
+        bool separated = false;
+        while (!source.empty() && std::isspace(static_cast<unsigned char>(source.front())))
+        {
+            lineStart = lineStart || source.front() == '\n';
+            separated = true;
+            source.remove_prefix(1);
+        }
+        if (source.empty())
+            break;
+
+        auto kind = TokenKind::Code;
+        std::size_t size = 0;
+        if (lineStart && (source.front() == '#' || source.substr(0, 2) == "%:"))
+        {
+            kind = TokenKind::Directive;
+            size = LogicalLineEnd(source);
+        }
+        else if (source.substr(0, 2) == "\\\n" || source.substr(0, 3) == "\\\r\n")
+        {
+            kind = TokenKind::Continuation;
+            size = source[1] == '\r' ? 3 : 2;
+        }
+        else
+        {
+            if (source.substr(0, 2) == "//")
+                kind = TokenKind::LineComment;
+            else if (source.substr(0, 2) == "/*")
+                kind = TokenKind::BlockComment;
+            size = TokenSize(source);
+        }
+        const auto text = source.substr(0, size);
+        tokens.push_back({text, kind, separated});
+        if (kind == TokenKind::BlockComment)
+            lineStart = lineStart || text.find('\n') != std::string_view::npos;
+        else if (kind != TokenKind::Continuation)
+            lineStart = false;
+        source.remove_prefix(size);
+    }
+    return tokens;
+}
+
+std::string RenderTokens(const std::vector<Token>& tokens, std::size_t first, std::size_t end)
+{
+    std::string source;
+    for (auto i = first; i < end; ++i)
+    {
+        const auto& token = tokens[i];
+        if (i != first)
+        {
+            const auto& previous = tokens[i - 1];
+            if (previous.Kind == TokenKind::Directive || previous.Kind == TokenKind::LineComment || token.Kind == TokenKind::Directive)
+                source += '\n';
+            else if (token.Separated)
+            {
+                auto joined = std::string(previous.Text);
+                joined += token.Text;
+                if (TokenSize(joined) != previous.Text.size() ||
+                    (previous.Text == "." && token.Text == ".") || (previous.Text == "<" && token.Text == "::") ||
+                    previous.Kind == TokenKind::Continuation || token.Kind == TokenKind::Continuation)
+                    source += ' ';
+            }
+        }
+        source += token.Text;
+    }
+    return source;
+}
+
+bool FromInsertion(const std::vector<Index>& previous, Index column)
+{
+    return column == 0 || (column < static_cast<Index>(previous.size()) &&
+        previous[column - 1] < previous[column]);
+}
+
+std::vector<Change> CompareTokens(const std::vector<Token>& before, const std::vector<Token>& after, std::size_t first)
+{
+    if (before.size() == first)
+        return std::vector<Change>(after.size() - first, Change::Add);
+    if (after.size() == first)
+        return std::vector<Change>(before.size() - first, Change::Remove);
+
+    const auto oldSize = static_cast<Index>(before.size() - first);
+    const auto newSize = static_cast<Index>(after.size() - first);
+    // Myers' algorithm stores the furthest match on each diagonal to recover the shortest edit script.
+    std::vector<std::vector<Index>> trace;
+    for (Index distance = 0;; ++distance)
+    {
+        auto& row = trace.emplace_back(distance + 1);
+        for (Index column = 0; column <= distance; ++column)
+        {
+            Index x = 0;
+            if (distance != 0)
+            {
+                const auto& previous = trace[distance - 1];
+                x = FromInsertion(previous, column) ? previous[column] : previous[column - 1] + 1;
+            }
+            Index y = x - (2 * column - distance);
+            while (x < oldSize && y < newSize && before[first + x] == after[first + y])
+            {
+                ++x;
+                ++y;
+            }
+            row[column] = x;
+            if (x < oldSize || y < newSize)
+                continue;
+
+            std::vector<Change> changes;
+            for (Index step = distance; step > 0; --step)
+            {
+                const auto& previous = trace[step - 1];
+                const Index column = (x - y + step) / 2;
+                const bool insert = FromInsertion(previous, column);
+                const Index previousColumn = insert ? column : column - 1;
+                const Index previousX = previous[previousColumn];
+                const Index previousY = previousX - (2 * previousColumn - (step - 1));
+                const Index kept = insert ? x - previousX : y - previousY;
+                changes.insert(changes.end(), kept, Change::Keep);
+                changes.push_back(insert ? Change::Add : Change::Remove);
+                x = previousX;
+                y = previousY;
+            }
+            changes.insert(changes.end(), x, Change::Keep);
+            std::reverse(changes.begin(), changes.end());
+            return changes;
+        }
+    }
+}
+
+}
+
+std::string CompactSource(std::string_view source)
+{
+    const auto tokens = SourceTokens(source);
+    return RenderTokens(tokens, 0, tokens.size());
+}
+
+std::string_view FindFunctionBody(std::string_view definition, std::string_view name)
+{
+    std::string_view previous;
+    std::size_t opening = std::string_view::npos;
+    std::size_t closing = std::string_view::npos;
+    std::size_t depth = 0;
+    bool sawDeclarator = false;
+    for (const auto& token : SourceTokens(definition))
+    {
+        if (token.Kind != TokenKind::Code)
+            continue;
+        if (previous == name && token.Text == "(" && opening == std::string_view::npos)
+            sawDeclarator = true;
+        if (token.Text == "{" || token.Text == "<%")
+        {
+            if (depth++ == 0)
+            {
+                if (!sawDeclarator || opening != std::string_view::npos)
+                    return {};
+                opening = token.Text.data() - definition.data();
+            }
+        }
+        else if (token.Text == "}" || token.Text == "%>")
+        {
+            if (!depth)
+                return {};
+            if (--depth == 0)
+                closing = token.Text.data() - definition.data() + token.Text.size();
+        }
+        previous = token.Text;
+    }
+    if (depth || closing == std::string_view::npos ||
+        definition.find_first_not_of(" \t\r\n", closing) != std::string_view::npos)
+        return {};
+    return definition.substr(opening, closing - opening);
+}
+
+std::size_t FindLeadingPropertyAnnotation(std::string_view beforeDeclaration)
+{
+    const auto tokens = SourceTokens(beforeDeclaration);
+    std::size_t depth = 0;
+    bool foundOpening = false;
+    for (auto token = tokens.rbegin(); token != tokens.rend(); ++token)
+    {
+        if (token->Kind == TokenKind::Directive)
+            break;
+        if (token->Kind != TokenKind::Code)
+            continue;
+        if (foundOpening)
+        {
+            if (token->Text == "UPROPERTY")
+                return token->Text.data() - beforeDeclaration.data();
+            break;
+        }
+        if (token->Text == ")")
+            ++depth;
+        else if (!depth)
+            break;
+        else if (token->Text == "(" && --depth == 0)
+            foundOpening = true;
+    }
+    return beforeDeclaration.size();
+}
+
+std::vector<SourceChange> SourceChanges(const SourceEdit& edit)
+{
+    auto before = SourceTokens(edit.Before);
+    auto after = SourceTokens(edit.After);
+    const auto first = static_cast<std::size_t>(
+        std::mismatch(before.begin(), before.end(), after.begin(), after.end()).first - before.begin());
+    while (before.size() > first && after.size() > first && before.back() == after.back())
+    {
+        before.pop_back();
+        after.pop_back();
+    }
+
+    const auto changes = CompareTokens(before, after, first);
+    std::vector<SourceChange> result;
+    std::size_t oldToken = first;
+    std::size_t newToken = first;
+    for (std::size_t i = 0; i < changes.size();)
+    {
+        if (changes[i] == Change::Keep)
+        {
+            ++i;
+            ++oldToken;
+            ++newToken;
+            continue;
+        }
+        const auto oldStart = oldToken;
+        const auto newStart = newToken;
+        while (i < changes.size() && changes[i] != Change::Keep)
+        {
+            if (changes[i++] == Change::Remove)
+                ++oldToken;
+            else
+                ++newToken;
+        }
+        result.push_back({RenderTokens(before, oldStart, oldToken), RenderTokens(after, newStart, newToken)});
+    }
+    return result;
+}
+
 SourceEdit EditSource(const NativeProject& project, const fs::path& path,
                       std::string_view oldCode, std::string_view newCode)
 {
@@ -27,8 +390,12 @@ SourceEdit EditSource(const NativeProject& project, const fs::path& path,
 void ApplySourceEdit(const NativeProject& project, const SourceEdit& edit, const std::string& plan)
 {
     const auto path = project.Resolve(edit.Path);
-    if (path != edit.Path || ReadBytes(path) != edit.Before)
-        throw std::runtime_error("The source changed after preview.");
+    const auto targetUnchanged = [&]
+    {
+        return edit.Create ? !fs::exists(fs::symlink_status(path)) : ReadBytes(path) == edit.Before;
+    };
+    if (path != edit.Path || !targetUnchanged())
+        throw std::runtime_error("The source changed before the edit could be written.");
     auto temporary = path;
     temporary += "." + plan + ".tmp";
     try
@@ -37,14 +404,23 @@ void ApplySourceEdit(const NativeProject& project, const SourceEdit& edit, const
         output.exceptions(std::ios::badbit | std::ios::failbit);
         output.write(edit.After.data(), static_cast<std::streamsize>(edit.After.size()));
         output.close();
-        fs::permissions(temporary, fs::status(path).permissions());
-        if (project.Resolve(path) != path || ReadBytes(path) != edit.Before)
+        if (!edit.Create)
+            fs::permissions(temporary, fs::status(path).permissions());
+        if (project.Resolve(path) != path || !targetUnchanged())
             throw std::runtime_error("The source changed before commit.");
 #ifdef _WIN32
-        if (!MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            throw std::system_error(GetLastError(), std::system_category(), "Replace C++ source");
+        const DWORD flags = MOVEFILE_WRITE_THROUGH | (edit.Create ? 0 : MOVEFILE_REPLACE_EXISTING);
+        if (!MoveFileExW(temporary.c_str(), path.c_str(), flags))
+            throw std::system_error(GetLastError(), std::system_category(), "Write C++ source");
 #else
-        fs::rename(temporary, path);
+        if (edit.Create)
+        {
+            fs::create_hard_link(temporary, path);
+            std::error_code error;
+            fs::remove(temporary, error);
+        }
+        else
+            fs::rename(temporary, path);
 #endif
     }
     catch (...)

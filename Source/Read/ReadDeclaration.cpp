@@ -53,15 +53,6 @@ std::vector<nlohmann::json> ReadCppDeclarations(const NativeProject& project, co
 nlohmann::json FindCppDeclaration(const std::vector<nlohmann::json>& ast, const Symbol& symbol,
                                  const SourceLocation& location, std::string_view source, bool definition)
 {
-    const auto indexed = symbol.Node.child("location");
-    unsigned column = 0;
-    for (const auto* prefix : {"decl", ""})
-    {
-        const auto file = indexed.attribute((std::string(prefix) + "file").c_str());
-        const auto line = indexed.attribute((std::string(prefix) + "line").c_str());
-        if (file && line.as_uint() == location.Line && fs::weakly_canonical(fs::u8path(file.value())) == location.Path)
-            column = indexed.attribute((std::string(prefix) + "column").c_str()).as_uint();
-    }
     const auto scope = symbol.Name.rfind("::");
     const auto name = scope == std::string::npos ? symbol.Name : symbol.Name.substr(scope + 2);
     auto lineAt = [&](const nlohmann::json& position) {
@@ -99,10 +90,6 @@ nlohmann::json FindCppDeclaration(const std::vector<nlohmann::json>& ast, const 
         const auto& position = node->at("loc");
         const auto file = position.value("file", root.at("loc").value("file", ""));
         if (file.empty() || !position.contains("offset") || fs::weakly_canonical(fs::u8path(file)) != location.Path)
-            continue;
-        // Doxygen places record compounds at column 1, even when the type name is indented.
-        if (column && !(record && column == 1) &&
-            lineAt(position) == location.Line && position.value("col", 0u) != column)
             continue;
         auto last = lineAt(position);
         if (definition)

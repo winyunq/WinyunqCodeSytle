@@ -27,6 +27,7 @@ public:
                            const std::string* replacement = nullptr) const;
     std::string QueryCppReferences(const std::vector<fs::path>& units, const std::vector<std::string>& names) const;
     const fs::path& Scratch() const { return WorkDirectory; }
+    const fs::path& DoxygenExecutable() const { return Doxygen; }
 
     /// Run Doxygen on the project's Source directory and write output to the supplied directory.
     void RunDoxygen(const fs::path& output, bool html, bool publicHeadersOnly = false,
@@ -39,6 +40,10 @@ private:
     fs::path Doxygen;
     fs::path WorkDirectory;
 };
+
+/// Run an external tool in a directory, writing stdout and stderr to one file; returns its exit code.
+int RunTool(const fs::path& executable, const std::vector<std::string>& arguments, const fs::path& directory,
+            const fs::path& output);
 
 /// Read an existing regular file as bytes, preserving line endings and encoding.
 std::string ReadBytes(const fs::path& path);

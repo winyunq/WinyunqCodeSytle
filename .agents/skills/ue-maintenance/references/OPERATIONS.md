@@ -12,8 +12,6 @@
 {"kind":"comment","target":"A::Normalize","fields":{"brief":"返回归一化的输入。"}}
 ```
 
-预览返回 `plan` 后，用 `Write` 提交 `{"action":"apply","plan":"返回值"}`。新增成员传 `kind: "member"` 和 `declaration`。
-
-删除符号用 `Delete`，服务检查实际引用。整段注释和源码片段的删除沿用本地审批。
+源码修改和删除的提交方式以 [codestyle-mcp](../../codestyle-mcp/SKILL.md) 为准。
 
 网页使用 `Configure(action=generate_website)`。

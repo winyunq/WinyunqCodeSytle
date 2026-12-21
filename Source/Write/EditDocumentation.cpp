@@ -32,9 +32,9 @@ std::pair<std::size_t, std::size_t> DocumentationRange(const std::string& before
     if (start == documentationEnd && start != 0)
     {
         const auto last = before.find_last_not_of(" \t\r\n", start - 1);
-        if (last != std::string::npos && last != 0 && before.compare(last - 1, 2, "*/") == 0)
+        if (last != std::string::npos && last >= 2 && before.compare(last - 2, 3, "**/") == 0)
         {
-            const auto opening = before.rfind("/*", last - 1);
+            const auto opening = before.rfind("/*", last - 2);
             if (opening != std::string::npos &&
                 (before.compare(opening, 3, "/**") == 0 || before.compare(opening, 3, "/*!") == 0) &&
                 before.find("*/", opening + 2) == last - 1)

@@ -199,6 +199,12 @@ fs::path ClangCompiler()
 }
 }
 
+int RunTool(const fs::path& executable, const std::vector<std::string>& arguments, const fs::path& directory,
+            const fs::path& output)
+{
+    return Launch(executable, arguments, directory, output, output);
+}
+
 NativeProject::NativeProject(fs::path root, fs::path doxygen)
     : Root(fs::canonical(root)), Doxygen(fs::canonical(doxygen))
 {
@@ -299,8 +305,7 @@ std::string NativeProject::AnalyzeCpp(const fs::path& translationUnit, const std
     args.insert(args.end(), {"-fsyntax-only", "-Xclang", "-ast-dump=json", "-Xclang", "-ast-dump-filter=" + name});
     const auto output = WorkDirectory / "clang.json";
     const auto log = WorkDirectory / "clang.log";
-    if (Launch(compiler, args, directory, output, log) != 0)
-        throw std::runtime_error("Clang could not analyze the C++ translation unit. " + ReadBytes(log));
+    Launch(compiler, args, directory, output, log);
     return ReadBytes(output);
 }
 
@@ -367,6 +372,9 @@ void NativeProject::RunDoxygen(const fs::path& output, bool html, bool publicHea
            << "REFERENCES_RELATION = YES\nREFERENCED_BY_RELATION = YES\n"
            << "GENERATE_LATEX = NO\nGENERATE_XML = YES\n"
            << "GENERATE_HTML = " << (html ? "YES" : "NO") << '\n';
+    if (files.empty() && !html)
+        stream << "MACRO_EXPANSION = YES\nEXPAND_ONLY_PREDEF = YES\n"
+                  "PREDEFINED += \"UPROPERTY(...)=\"\n";
     if (html)
         stream << "REPEAT_BRIEF = NO\nVERBATIM_HEADERS = NO\nHTML_CODE_FOLDING = NO\n"
                   "SEARCHENGINE = NO\nGENERATE_TREEVIEW = NO\nUSE_MATHJAX = YES\nMATHJAX_VERSION = MathJax_3\n"

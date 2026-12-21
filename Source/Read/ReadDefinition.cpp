@@ -30,6 +30,6 @@ SourceDefinition ReadDefinition(const NativeProject& project, const Symbol& symb
         const auto next = bytes.find('\n', cursor);
         cursor = next == std::string::npos ? bytes.size() : next + 1;
     }
-    return {{path, start}, end, bytes.substr(begin, cursor - begin)};
+    return {{path, start}, end, bytes.substr(begin, cursor - begin), begin};
 }
 }

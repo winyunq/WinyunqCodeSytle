@@ -259,8 +259,20 @@ SourceEdit EditFunctionBody(const NativeProject& project, const Symbol& symbol, 
 {
     if (symbol.Kind != "function" || body.size() < 2 || body.front() != '{' || body.back() != '}')
         throw std::runtime_error("Provide a function body enclosed in braces.");
-    const auto location = ReadDefinition(project, symbol).Location;
+    const auto definition = ReadDefinition(project, symbol);
+    const auto& location = definition.Location;
     auto before = ReadBytes(location.Path);
+    if (definition.ByteOffset > before.size() ||
+        before.compare(definition.ByteOffset, definition.Code.size(), definition.Code) != 0)
+        throw std::runtime_error("The function definition changed before editing.");
+    const auto indexedBody = FindFunctionBody(definition.Code, symbol.Node.child_value("name"));
+    if (!indexedBody.empty())
+    {
+        const auto start = definition.ByteOffset + (indexedBody.data() - definition.Code.data());
+        auto after = before;
+        after.replace(start, indexedBody.size(), body);
+        return {location.Path, std::move(before), std::move(after)};
+    }
     const auto declaration = FindCppDeclaration(ReadCppDeclarations(project, location.Path, symbol.Name),
                                                 symbol, location, before, true);
     const auto& range = Child(declaration, "CompoundStmt")->at("range");

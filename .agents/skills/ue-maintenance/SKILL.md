@@ -1,6 +1,6 @@
 ---
 name: ue-maintenance
-description: 维护已有Unreal项目、修小功能或搬运单位/顾问/文本/数值时使用。先利用既有数据和接口，必要时在责任系统内扩展；避免把内容任务改造成新的运行系统。通过UnrealEngineCPPCodingMCP精确增改并验证。
+description: 维护已有Unreal项目、修小功能或搬运单位/顾问/文本/数值时使用。优先复用既有数据和接口，必要时在责任系统内扩展。使用 WinyunqCodeSytle MCP 修改 C++ 源码。
 ---
 
 # 在现有工程中完成需求，不生成第二套工程
@@ -19,11 +19,8 @@ description: 维护已有Unreal项目、修小功能或搬运单位/顾问/文�
 
 ## 用现有MCP获得足够信息
 
-用 `Read(query=...)` 查找源码符号。根据需要选择 `declaration`、`definition`、`documentation`、`members` 或 `references`。
-
-Target只补缺省。显式name/path只影响本次；不需要target_id，不需要“已搜索凭证”。
-数据任务优先了解主键、字段、引用和实际读取入口；内容模式下有数据命中时不为这一步重建源码索引。
-源码任务需要弄清调用约定；确实涉及核验/修改实现再读code。raw仅用于需要原貌时，不能常规先读整文件。
+C++ 的工程选择、符号定位、提交和审批以 [codestyle-mcp](../codestyle-mcp/SKILL.md) 为准。涉及实现变更时，读取要改的函数定义。
+数据任务优先了解主键、字段、引用和实际读取入口。已有数据命中时直接使用数据接口。
 Doxygen标记由源码格式承担；不要在结构化字段里再重复`@brief`、“参数说明”等标签。
 
 ## 以最少必要变更完成
@@ -32,20 +29,16 @@ Doxygen标记由源码格式承担；不要在结构化字段里再重复`@brief
 未提交的记录、字段必须保留。不存在的引用要报告，不制造占位对象、随机ID或猜默认值。重复导入应无额外变化。
 现有数据资产操作不支持/编辑器离线时，停止该路径并说明具体阻碍，不改C++或蓝图绕过去。
 
-代码：只改对应片段。允许把`return x+0;`变短，允许用已有调用替换长实现。
+移除或替换一处调用时，直接用 `Write(kind="code")` 修改包含该调用的函数体。函数体边界能从索引和源码确认时，服务直接定位并编辑。
 给现有类新增成员时，使用 `Write(kind=member,target=类名,declaration=声明)`。
 已有共享状态、队列、索引、Tick/计时器和生命周期由原所有者继续负责。不要另建一份事实并增加同步机制。
-看到review_signals就针对本次新增机制核查，不等于所有循环/分配都非法；用户明确禁止的模式不能自行降级。
-源码注释单独`Write(kind=comment,fields=...)`，只提交变化的字段；程序负责格式。数据搬运无需顺便补无关函数文档。
+源码注释的字段范围和操作方式见 [codestyle-mcp](../codestyle-mcp/SKILL.md)。数据搬运按任务范围维护相关说明。
 
 ## 维护 API 网页
 
 项目配置 `documentation` 后，使用 `Configure(action=generate_website,audience=both)` 生成网页。developer 使用 C++ 实现和头文件，user 只取按 glob 或符号正则选择的公开头文件。参数、返回值和说明来自 Doxygen。`Bootstrap-Doxygen.cmd` 安装支持 `UNREAL_ENGINE_SUPPORT` 的原生解析器。
 
 翻译记忆保存原文、原文哈希、译文和审核状态。维护译文时核对原文，再更新 `translation` 和 `translated_source_hash`。原文未变时复用已有译文。接口规则变化时同步维护头文件说明。
-
-写：preview后审阅需要的差异，apply已有plan。plan是修改计划，不是目标身份。
-删：使用独立的 `Delete`。删除符号前检查实际引用。整段注释和源码片段按本地审批提交。
 
 ## 用原问题及反例验收，而不是只验证会编译
 
@@ -73,4 +66,4 @@ C++ 源码维护使用原生 MCP。UE 编辑器资产读写使用对应的 UE5 M
 
 展示以 UE5 官方的类、函数和蓝图节点文档为参考，遵守用户已确认的目录及内容取舍。不要添加自制的类型徽标、文件类型眉题、重复受众标识、β 装饰或彩色输出标签；输入与输出采用表格。
 
-API 说明、参数、返回值和示例只以源码声明及 Doxygen 注释为来源。不得在网页配置、HTML 或本地化种子中手填输出、示例、说明或显示名覆盖。译文必须对应源码原文。需要补充内容时，通过 `Read(view=comments)` 读取，再用 `Write(kind=comment,fields=...)` 维护源注释。
+API 说明、参数、返回值和示例只以源码声明及 Doxygen 注释为来源。不得在网页配置、HTML 或本地化种子中手填输出、示例、说明或显示名覆盖。译文必须对应源码原文。需要补充内容时，通过 `Read(view="documentation")` 读取，再用 `Write(kind=comment,fields=...)` 维护源注释。
