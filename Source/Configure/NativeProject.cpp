@@ -205,8 +205,47 @@ int RunTool(const fs::path& executable, const std::vector<std::string>& argument
     return Launch(executable, arguments, directory, output, output);
 }
 
+fs::path ResolveDoxygenExecutable(const fs::path& requested)
+{
+    std::error_code ec;
+    if (!requested.empty() && fs::is_regular_file(requested, ec))
+        return fs::canonical(requested);
+    const fs::path target = requested.empty() ? fs::path(
+#ifdef _WIN32
+        "doxygen.exe"
+#else
+        "doxygen"
+#endif
+    ) : requested;
+    if (const char* pathEnv = std::getenv("PATH"))
+    {
+        const std::string paths(pathEnv);
+#ifdef _WIN32
+        constexpr char sep = ';';
+#else
+        constexpr char sep = ':';
+#endif
+        std::size_t start = 0;
+        while (start <= paths.size())
+        {
+            const auto end = paths.find(sep, start);
+            const auto dir = paths.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            if (!dir.empty())
+            {
+                const auto candidate = fs::u8path(dir) / target;
+                if (fs::is_regular_file(candidate, ec))
+                    return fs::canonical(candidate);
+            }
+            if (end == std::string::npos)
+                break;
+            start = end + 1;
+        }
+    }
+    throw std::runtime_error("Doxygen executable not found in PATH. Install doxygen or pass --doxygen PATH.");
+}
+
 NativeProject::NativeProject(fs::path root, fs::path doxygen)
-    : Root(fs::canonical(root)), Doxygen(fs::canonical(doxygen))
+    : Root(fs::canonical(root)), Doxygen(ResolveDoxygenExecutable(doxygen))
 {
     if (!fs::is_directory(Root / "Source") || !fs::is_regular_file(Doxygen))
         throw std::runtime_error("Expected a project Source directory and a Doxygen executable.");

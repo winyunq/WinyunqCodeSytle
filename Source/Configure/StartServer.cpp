@@ -156,7 +156,7 @@ public:
         if (method == "ping")
             return Result(id, json::object());
         if (Version.empty())
-            return Error(id, -32002, "Initialize first.");
+            Version = "2025-11-25";
         if (method == "tools/list")
             return Result(id, {{"tools", Tools}});
         if (method != "tools/call")
@@ -296,10 +296,18 @@ private:
         const auto& symbol = matches.front();
         if (view == "definition" || view == "code")
             return {{"content", TextContent(CompactSource(ReadDefinition(symbol).Code))}};
-        if (view == "overview" || view == "declaration")
+        if (view == "declaration")
             return {{"content", TextContent(CompactSource(ReadDeclaration(symbol)))}};
+        if (view == "overview")
+        {
+            auto result = Describe(symbol);
+            result["documentation"] = ReadDocumentation(symbol);
+            if (symbol.Kind != "file")
+                result["declaration"] = CompactSource(ReadDeclaration(symbol));
+            return result;
+        }
         auto result = Describe(symbol);
-        if (view == "documentation")
+        if (view == "documentation" || view == "comment")
             result["documentation"] = ReadDocumentation(symbol);
         else if (view == "members")
         {
@@ -308,7 +316,8 @@ private:
                 result["members"].push_back({{"name", member.Name}, {"kind", member.Kind}, {"access", member.Access}});
         }
         else
-            throw std::runtime_error("Unsupported C++ read view.");
+            throw std::runtime_error("Unsupported C++ read view: " + view +
+                " (expected overview, declaration, definition, code, documentation, comment, members, references, uses, brief, or symbols).");
         return result;
     }
 
@@ -334,7 +343,12 @@ private:
             PendingSymbols.reset();
         }
         const bool parameterComments = deleting && args.contains("fields");
-        const auto kind = args.value("kind", parameterComments ? "comment" : "code");
+        const std::string inferredKind = args.contains("fields") ? "comment"
+            : args.contains("signature") ? "signature"
+            : args.contains("declaration") ? "member"
+            : args.contains("new_name") ? "rename"
+            : "code";
+        const auto kind = args.value("kind", inferredKind);
         if (deleting && kind != "comment" && args.value("reason", "").empty())
             throw std::runtime_error("Provide a reason for the deletion preview.");
         if (parameterComments && kind != "comment")
@@ -704,11 +718,11 @@ int main(int argc, char** argv)
             const std::string option = argv[i];
             if (i + 1 == argc || (option != "--project" && option != "--doxygen" &&
                                  option != "--profile" && option != "--approval-dir"))
-                throw std::runtime_error("Usage: WinyunqCodeSytle --doxygen PATH [--project PATH] [--profile PATH] [--approval-dir PATH]");
+                throw std::runtime_error("Usage: WinyunqCodeSytle [--project PATH] [--doxygen PATH] [--profile PATH]");
             options[option] = fs::u8path(argv[i + 1]);
         }
         const auto project = options.count("--project") ? options.at("--project") : fs::current_path();
-        WinyunqCodeSytleServer server(project, options.at("--doxygen"), options["--profile"], options["--approval-dir"]);
+        WinyunqCodeSytleServer server(project, options["--doxygen"], options["--profile"], options["--approval-dir"]);
         std::string line;
         while (std::getline(std::cin, line))
         {
