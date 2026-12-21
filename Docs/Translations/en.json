@@ -554,17 +554,17 @@
   },
   {
     "id": "EditDocumentation.h:file:brief",
-    "source": "按 Doxygen 标签结构原地更新符号或文件头注释，避免整段重写破坏原有格式与遗漏标签。",
-    "source_hash": "13ac34ed00b2b0439d05b55141ad4e22c7278af051db5a458858a256c821ec6d",
-    "translated_source_hash": "13ac34ed00b2b0439d05b55141ad4e22c7278af051db5a458858a256c821ec6d",
-    "translation": "Update Doxygen documentation on symbols or header files in place by tag structure without breaking formatting."
+    "source": "将文档修改与代码修改彻底隔离，提供仅变更注释的独立入口，防止代码与文档在同一次改动中一起漂移而失去对照基准。",
+    "source_hash": "82aa4dd743ad12a00f5d447e57c1f0cdecc54458ff3ee4c16292e2a41061ee1f",
+    "translated_source_hash": "82aa4dd743ad12a00f5d447e57c1f0cdecc54458ff3ee4c16292e2a41061ee1f",
+    "translation": "Isolates documentation edits from code edits as a comment-only entry point, preventing code and docs from drifting together without an independent audit baseline."
   },
   {
     "id": "EditDocumentation.h:file:details",
-    "source": "支持任意 Doxygen 标签键（无白名单限制），自动保留缩进、换行与已有参数方向标注并直接落盘。",
-    "source_hash": "502aea5d53788c9d5a5db9a05ead00a497e2d92cc598838a15b8d89148024fc4",
-    "translated_source_hash": "502aea5d53788c9d5a5db9a05ead00a497e2d92cc598838a15b8d89148024fc4",
-    "translation": "Accepts arbitrary Doxygen tag keys without a whitelist, preserving indentation, line endings, and parameter directions while writing directly to disk."
+    "source": "文档与代码天然分属不同阶段：契约先行时，文档设计早于代码实现；实现稳定后补齐说明时，文档定稿晚于代码确定。两者不应在同一次修改中混做——若允许 AI 同时改代码又改文档，就会出现用改后的注释去“证明”改后代码的死无对证问题。因此 EditDocumentation.h 被专门限定为仅更新 Doxygen 注释的独立入口，不触碰任何可执行代码。",
+    "source_hash": "fc7375ed7b24e4846b3c31328859259a412a9f93d02fd29670324c9a8a819c71",
+    "translated_source_hash": "fc7375ed7b24e4846b3c31328859259a412a9f93d02fd29670324c9a8a819c71",
+    "translation": "Documentation and code belong to separate stages: in contract-first workflows docs precede implementation, while in post-implementation workflows docs settle after code stabilizes. Mixing both in one change lets AI justify modified code with simultaneously modified comments, erasing the independent baseline needed for review. EditDocumentation.h is therefore restricted strictly to Doxygen comments and never touches executable code."
   },
   {
     "id": "EditFunction.h:file:brief",
