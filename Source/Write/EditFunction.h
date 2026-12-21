@@ -15,7 +15,7 @@ struct FunctionEdit
     nlohmann::json Review;
 };
 
-FunctionEdit EditFunctionSignature(const NativeProject& project, const Symbol& symbol, const nlohmann::json& signature);
-SourceEdit EditFunctionBody(const NativeProject& project, const Symbol& symbol, const std::string& body);
-SourceEdit AddMember(const NativeProject& project, const Symbol& symbol, const std::string& declaration);
+FunctionEdit EditFunctionSignature(const Symbol& symbol, const nlohmann::json& signature);
+SourceEdit EditFunctionBody(const Symbol& symbol, const std::string& body);
+SourceEdit AddMember(const Symbol& symbol, const std::string& declaration);
 }

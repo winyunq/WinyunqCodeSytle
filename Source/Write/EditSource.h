@@ -26,9 +26,8 @@ std::size_t FindLeadingPropertyAnnotation(std::string_view beforeDeclaration);
 std::vector<SourceChange> SourceChanges(const SourceEdit& edit);
 
 /// Preview an exact, unique source fragment edit against the current file.
-SourceEdit EditSource(const NativeProject& project, const fs::path& path,
-                      std::string_view oldCode, std::string_view newCode);
+SourceEdit EditSource(const fs::path& path, std::string_view oldCode, std::string_view newCode);
 
 /// Apply an approved source edit if the file still matches its preview snapshot.
-void ApplySourceEdit(const NativeProject& project, const SourceEdit& edit, const std::string& plan);
+void ApplySourceEdit(const SourceEdit& edit, const std::string& plan);
 }

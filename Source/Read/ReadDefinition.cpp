@@ -4,8 +4,9 @@
 
 namespace WinyunqCodeSytle
 {
-SourceDefinition ReadDefinition(const NativeProject& project, const Symbol& symbol)
+SourceDefinition ReadDefinition(const Symbol& symbol)
 {
+    const auto& project = ActiveProject();
     const auto node = symbol.Node.child("location");
     const auto bodyFile = node.attribute("bodyfile");
     const auto bodyStart = node.attribute("bodystart").as_uint();

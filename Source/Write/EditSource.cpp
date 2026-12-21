@@ -374,9 +374,9 @@ std::vector<SourceChange> SourceChanges(const SourceEdit& edit)
     return result;
 }
 
-SourceEdit EditSource(const NativeProject& project, const fs::path& path,
-                      std::string_view oldCode, std::string_view newCode)
+SourceEdit EditSource(const fs::path& path, std::string_view oldCode, std::string_view newCode)
 {
+    const auto& project = ActiveProject();
     const auto target = project.Resolve(path);
     auto before = ReadBytes(target);
     const auto offset = before.find(oldCode);
@@ -387,8 +387,9 @@ SourceEdit EditSource(const NativeProject& project, const fs::path& path,
     return {target, std::move(before), std::move(after)};
 }
 
-void ApplySourceEdit(const NativeProject& project, const SourceEdit& edit, const std::string& plan)
+void ApplySourceEdit(const SourceEdit& edit, const std::string& plan)
 {
+    const auto& project = ActiveProject();
     const auto path = project.Resolve(edit.Path);
     const auto targetUnchanged = [&]
     {

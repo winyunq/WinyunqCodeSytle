@@ -28,8 +28,9 @@ GitResult Git(const fs::path& directory, const fs::path& log, std::vector<std::s
 }
 }
 
-nlohmann::json PublishWebsite(const NativeProject& project, const fs::path& output, const std::string& branch, const std::string& remoteName)
+nlohmann::json PublishWebsite(const fs::path& output, const std::string& branch, const std::string& remoteName)
 {
+    const auto& project = ActiveProject();
     if (!std::regex_match(branch, std::regex("[A-Za-z0-9][A-Za-z0-9._/-]*")))
         throw std::runtime_error("Invalid documentation branch name: " + branch);
     if (!fs::is_regular_file(output / "index.html"))

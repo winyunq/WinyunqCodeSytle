@@ -420,4 +420,35 @@ std::string ReadBytes(const fs::path& path)
         throw std::runtime_error("Cannot read file: " + path.u8string());
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
+
+namespace
+{
+NativeProject* CurrentProject = nullptr;
+fs::path CurrentIndex;
+}
+
+NativeProject& ActiveProject()
+{
+    if (!CurrentProject)
+        throw std::runtime_error("No active project is configured.");
+    return *CurrentProject;
+}
+
+void SetActiveProject(NativeProject* project)
+{
+    CurrentProject = project;
+    CurrentIndex.clear();
+}
+
+const fs::path& ActiveIndex()
+{
+    if (CurrentIndex.empty())
+        CurrentIndex = ActiveProject().Index();
+    return CurrentIndex;
+}
+
+void SetActiveIndex(fs::path index)
+{
+    CurrentIndex = std::move(index);
+}
 }

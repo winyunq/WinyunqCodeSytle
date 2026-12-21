@@ -2,8 +2,8 @@
 
 namespace WinyunqCodeSytle
 {
-SourceEdit DeleteDocumentation(const NativeProject& project, const Symbol& symbol)
+SourceEdit DeleteDocumentation(const Symbol& symbol)
 {
-    return EditDocumentation(project, symbol, {});
+    return EditDocumentation(symbol, {});
 }
 }

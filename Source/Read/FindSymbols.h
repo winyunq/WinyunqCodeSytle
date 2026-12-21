@@ -20,12 +20,11 @@ struct Symbol
     pugi::xml_node Node;
 };
 
-/// Find indexed C++ symbols by short name, qualified name or qualified signature.
-/// @param index Directory containing the Doxygen index.xml and compound XML files.
+/// Find indexed C++ symbols in the active project by short name, qualified name or qualified signature.
 /// @param name Short name, qualified name, qualified signature or Doxygen symbol ID.
 /// @return Matching symbols with distinct Doxygen IDs, or an empty list if none match.
-std::vector<Symbol> FindSymbols(const fs::path& index, std::string_view name);
+std::vector<Symbol> FindSymbols(std::string_view name);
 
-/// Resolve a single symbol. Ambiguous overloads require a signature or exact index ID.
-Symbol SelectSymbol(const fs::path& index, std::string_view name);
+/// Resolve a single symbol in the active project. Ambiguous overloads require a signature or exact index ID.
+Symbol SelectSymbol(std::string_view name);
 }

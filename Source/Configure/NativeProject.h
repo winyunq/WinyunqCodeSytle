@@ -45,6 +45,18 @@ private:
 int RunTool(const fs::path& executable, const std::vector<std::string>& arguments, const fs::path& directory,
             const fs::path& output);
 
+/// Return the active global project configured for the current session.
+NativeProject& ActiveProject();
+
+/// Set or clear the active global project for the current session.
+void SetActiveProject(NativeProject* project);
+
+/// Return the active Doxygen XML index directory for the current session.
+const fs::path& ActiveIndex();
+
+/// Set or clear the active Doxygen XML index directory.
+void SetActiveIndex(fs::path index);
+
 /// Read an existing regular file as bytes, preserving line endings and encoding.
 std::string ReadBytes(const fs::path& path);
 }

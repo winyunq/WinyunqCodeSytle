@@ -19,8 +19,9 @@ std::string Text(pugi::xml_node node)
 }
 }
 
-SourceLocation DeclarationLocation(const NativeProject& project, const Symbol& symbol)
+SourceLocation DeclarationLocation(const Symbol& symbol)
 {
+    const auto& project = ActiveProject();
     const auto location = symbol.Node.child("location");
     const auto declared = location.attribute("declfile");
     const auto file = declared && *declared.value() ? declared : location.attribute("file");
@@ -36,9 +37,10 @@ std::string ReadDeclaration(const Symbol& symbol)
     return definition.empty() ? symbol.Kind + " " + symbol.Name : definition + Text(symbol.Node.child("argsstring"));
 }
 
-std::vector<nlohmann::json> ReadCppDeclarations(const NativeProject& project, const fs::path& unit,
+std::vector<nlohmann::json> ReadCppDeclarations(const fs::path& unit,
                                                const std::string& name, const std::string* replacement)
 {
+    const auto& project = ActiveProject();
     std::istringstream output(project.AnalyzeCpp(unit, name, replacement));
     std::vector<nlohmann::json> result;
     while (output >> std::ws && output.peek() != std::char_traits<char>::eof())

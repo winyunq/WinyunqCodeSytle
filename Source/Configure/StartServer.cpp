@@ -129,6 +129,14 @@ public:
     {
         if (!Profile.is_object())
             throw std::runtime_error("The maintenance profile must be an object.");
+        SetActiveProject(Project.get());
+        SetActiveProfile(&Profile);
+    }
+
+    ~WinyunqCodeSytleServer()
+    {
+        SetActiveProfile(nullptr);
+        SetActiveProject(nullptr);
     }
 
     json Process(const json& request)
@@ -248,7 +256,7 @@ private:
         json result{{"id", symbol.Id}, {"name", symbol.Name}, {"kind", symbol.Kind}, {"signature", symbol.Signature}};
         if (symbol.Node.child("location").attribute("file"))
         {
-        const auto location = DeclarationLocation(*Project, symbol);
+        const auto location = DeclarationLocation(symbol);
             result["path"] = RelativePath(location.Path);
             result["line"] = location.Line;
         }
@@ -257,13 +265,14 @@ private:
 
     std::vector<Symbol> Matches(const json& args, const std::string& name)
     {
-        auto matches = FindSymbols(Project->Index(), name);
+        SetActiveIndex(Project->Index());
+        auto matches = FindSymbols(name);
         const auto path = args.value("path", "");
         if (!path.empty())
         {
             const auto requested = Project->Resolve(fs::u8path(path));
             matches.erase(std::remove_if(matches.begin(), matches.end(), [&](const auto& symbol) {
-                return DeclarationLocation(*Project, symbol).Path != requested;
+                return DeclarationLocation(symbol).Path != requested;
             }), matches.end());
         }
         return matches;
@@ -283,6 +292,15 @@ private:
         if (name.empty())
             throw std::runtime_error("Provide a C++ symbol name or index ID.");
         const auto view = args.value("view", args.contains("query") ? "brief" : "overview");
+        if (view == "references" || view == "uses")
+        {
+            const auto references = FindReferences(name);
+            json items = json::array();
+            for (const auto& reference : references)
+                items.push_back({{"file", reference.File}, {"line", reference.Line},
+                                 {"column", reference.Column}, {"symbol", reference.Symbol}});
+            return {{"symbol", name}, {"used", !references.empty()}, {"references", std::move(items)}};
+        }
         const auto matches = Matches(args, name);
         if (view == "brief" || view == "symbols")
             return {{"symbols", Candidates(matches)}};
@@ -292,7 +310,7 @@ private:
             return {{"status", "ambiguous"}, {"candidates", Candidates(matches)}};
         const auto& symbol = matches.front();
         if (view == "definition" || view == "code")
-            return {{"content", TextContent(CompactSource(ReadDefinition(*Project, symbol).Code))}};
+            return {{"content", TextContent(CompactSource(ReadDefinition(symbol).Code))}};
         if (view == "overview" || view == "declaration")
             return {{"content", TextContent(CompactSource(ReadDeclaration(symbol)))}};
         auto result = Describe(symbol);
@@ -303,13 +321,6 @@ private:
             result["members"] = json::array();
             for (const auto& member : ReadTypeMembers(symbol))
                 result["members"].push_back({{"name", member.Name}, {"kind", member.Kind}, {"access", member.Access}});
-        }
-        else if (view == "references" || view == "uses")
-        {
-            result["references"] = json::array();
-            for (const auto& reference : FindReferences(symbol))
-                result["references"].push_back({{"name", reference.Name}, {"direction", reference.Direction},
-                                                {"compound", reference.File}, {"line", reference.Line}});
         }
         else
             throw std::runtime_error("Unsupported C++ read view.");
@@ -371,7 +382,7 @@ private:
                 && std::regex_match(after.substr(lineBreak + 1), directive);
             if (!std::regex_match(before, directive) || (!std::regex_match(after, directive) && !appendsInclude))
                 throw std::runtime_error("Provide a replacement include or append one include to the existing directive.");
-            edits.push_back(EditSource(*Project, path, before, after));
+            edits.push_back(EditSource(path, before, after));
         }
         else if (!deleting && kind == "field_type")
         {
@@ -386,7 +397,7 @@ private:
             if (!std::regex_match(before, oldMatch, field) || !std::regex_match(after, newMatch, field)
                 || oldMatch[1].str() != newMatch[1].str())
                 throw std::runtime_error("Provide one field declaration with the same name before and after.");
-            auto edit = EditSource(*Project, path, before, after);
+            auto edit = EditSource(path, before, after);
             const auto offset = edit.Before.find(before);
             const auto end = offset + before.size();
             if ((offset != 0 && edit.Before[offset - 1] != '\n') ||
@@ -398,7 +409,7 @@ private:
         {
             const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
             Authorize(path);
-            edits.push_back(DeleteCodeFragment(*Project, path, args.at("old_code").get<std::string>()));
+            edits.push_back(DeleteCodeFragment(path, args.at("old_code").get<std::string>()));
         }
         else
         {
@@ -424,8 +435,8 @@ private:
                 const auto part = args.value("part", "declaration");
                 if (part != "declaration" && part != "definition")
                     throw std::runtime_error("Expected declaration or definition for documentation placement.");
-                const auto location = part == "definition" ? ReadDefinition(*Project, symbol).Location
-                    : DeclarationLocation(*Project, symbol);
+                const auto location = part == "definition" ? ReadDefinition(symbol).Location
+                    : DeclarationLocation(symbol);
                 Authorize(location.Path);
                 if (parameterComments)
                 {
@@ -442,24 +453,24 @@ private:
                     edits.push_back(RemoveParameterComments(location, symbol, parameters));
                 }
                 else
-            edits.push_back(deleting ? DeleteDocumentation(*Project, symbol) :
+            edits.push_back(deleting ? DeleteDocumentation(symbol) :
                         EditDocumentation(location, symbol, args.at("fields")));
             }
             else if (!deleting && kind == "code")
-            edits.push_back(EditFunctionBody(*Project, symbol, args.at("body").get<std::string>()));
+            edits.push_back(EditFunctionBody(symbol, args.at("body").get<std::string>()));
             else if (!deleting && kind == "member")
-            edits.push_back(AddMember(*Project, symbol, args.at("declaration").get<std::string>()));
+            edits.push_back(AddMember(symbol, args.at("declaration").get<std::string>()));
             else if (!deleting && (kind == "signature" || kind == "rename"))
             {
                 const auto change = kind == "rename" ? json{{"name", args.at("new_name")}} : args.at("signature");
-                auto signature = EditFunctionSignature(*Project, symbol, change);
+                auto signature = EditFunctionSignature(symbol, change);
                 edits = std::move(signature.Edits);
                 if (signature.AddsParameters && Published(symbol.Node))
                 {
                     review = std::move(signature.Review);
                     if (!signature.WithdrawParameters.empty())
                     {
-                        auto removal = RemoveParameterComments(DeclarationLocation(*Project, symbol), symbol,
+                        auto removal = RemoveParameterComments(DeclarationLocation(symbol), symbol,
                                                                signature.WithdrawParameters);
                         Authorize(removal.Path);
                         withdraw.push_back(std::move(removal));
@@ -537,7 +548,7 @@ private:
         {
             for (const auto& edit : edits)
             {
-                ApplySourceEdit(*Project, edit, plan);
+                ApplySourceEdit(edit, plan);
                 ++applied;
             }
         }
@@ -546,7 +557,7 @@ private:
             while (applied)
             {
                 const auto& edit = edits[--applied];
-                ApplySourceEdit(*Project, {edit.Path, edit.After, edit.Before}, plan);
+                ApplySourceEdit({edit.Path, edit.After, edit.Before}, plan);
             }
             throw;
         }
@@ -569,16 +580,16 @@ private:
         {
             if (!PendingSymbols || args.value("plan", "") != PendingSymbols->Id || args.size() != 2)
                 throw std::runtime_error("Provide only the matching deletion plan from this session.");
-            const auto index = Project->Index();
+            SetActiveIndex(Project->Index());
             std::vector<Symbol> current;
             for (const auto& previous : PendingSymbols->Symbols)
             {
-                auto matches = FindSymbols(index, previous.Id);
+                auto matches = FindSymbols(previous.Id);
                 if (matches.size() != 1)
                     throw std::runtime_error("The indexed symbol changed. Preview the deletion again.");
                 current.push_back(std::move(matches.front()));
             }
-            const auto deletion = PreviewSymbolDeletion(*Project, index, current);
+            const auto deletion = PreviewSymbolDeletion(current);
             if (!deletion.References.empty())
                 return RemainingReferences(deletion);
             auto result = CommitEdits(PendingSymbols->Deletion.Edits, PendingSymbols->Id);
@@ -593,19 +604,19 @@ private:
         if (targets.empty() || !targets.is_array())
             throw std::runtime_error("Provide at least one symbol.");
         std::vector<Symbol> symbols;
-        const auto index = Project->Index();
+        SetActiveIndex(Project->Index());
         for (const auto& target : targets)
         {
             const auto name = target.value("target", target.value("name", ""));
             if (name.empty())
                 throw std::runtime_error("Provide the name or ID of each symbol to delete.");
             const auto path = target.value("path", "");
-            auto matches = FindSymbols(index, name);
+            auto matches = FindSymbols(name);
             if (!path.empty())
             {
                 const auto requested = Project->Resolve(fs::u8path(path));
                 matches.erase(std::remove_if(matches.begin(), matches.end(), [&](const auto& symbol) {
-                    return DeclarationLocation(*Project, symbol).Path != requested;
+                    return DeclarationLocation(symbol).Path != requested;
                 }), matches.end());
             }
             if (matches.empty())
@@ -622,7 +633,7 @@ private:
                     return sameDefinition(matches.front(), match);
                 }))
                 return {{"status", "ambiguous"}, {"candidates", Candidates(matches)}};
-            auto related = FindSymbols(index, matches.front().Signature);
+            auto related = FindSymbols(matches.front().Signature);
             for (auto& match : related)
                 if ((match.Id == matches.front().Id || sameDefinition(match, matches.front())) &&
                     std::none_of(symbols.begin(), symbols.end(), [&](const auto& existing) { return existing.Id == match.Id; }))
@@ -630,7 +641,7 @@ private:
             if (std::none_of(symbols.begin(), symbols.end(), [&](const auto& existing) { return existing.Id == matches.front().Id; }))
                 symbols.push_back(std::move(matches.front()));
         }
-        auto deletion = PreviewSymbolDeletion(*Project, index, symbols);
+        auto deletion = PreviewSymbolDeletion(symbols);
         if (!deletion.References.empty())
             return RemainingReferences(deletion);
         PendingDeletion plan{Identifier(), std::move(symbols), std::move(deletion)};
@@ -661,6 +672,7 @@ private:
             if (selected->Root != Project->Root)
             {
                 Project = std::move(selected);
+                SetActiveProject(Project.get());
                 SourceAuthorization = SourceWriteAuthorization{};
                 Pending.reset();
                 PendingSymbols.reset();
@@ -689,7 +701,7 @@ private:
             return {{"status", "indexed"}};
         }
         if (action == "generate_website")
-            return GenerateWebsite(*Project, Profile, args.value("audience", "developer"), args.value("publish", false));
+            return GenerateWebsite(args.value("audience", "developer"), args.value("publish", false));
         throw std::runtime_error("Unsupported native Configure action or audience.");
     }
 

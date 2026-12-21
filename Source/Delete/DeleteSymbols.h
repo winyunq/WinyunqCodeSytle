@@ -22,6 +22,5 @@ struct SymbolDeletion
     std::vector<DeleteReference> References;
 };
 
-SymbolDeletion PreviewSymbolDeletion(const NativeProject& project, const fs::path& index,
-                                     const std::vector<Symbol>& symbols);
+SymbolDeletion PreviewSymbolDeletion(const std::vector<Symbol>& symbols);
 }

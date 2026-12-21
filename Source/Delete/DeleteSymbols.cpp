@@ -32,9 +32,10 @@ std::size_t LineStart(std::string_view source, unsigned line)
 
 }
 
-SymbolDeletion PreviewSymbolDeletion(const NativeProject& project, const fs::path& index,
-                                     const std::vector<Symbol>& symbols)
+SymbolDeletion PreviewSymbolDeletion(const std::vector<Symbol>& symbols)
 {
+    const auto& project = ActiveProject();
+    const auto& index = ActiveIndex();
     std::map<fs::path, std::vector<Range>> ranges;
     std::map<fs::path, std::string> originals;
     std::map<std::string, std::string> names;
@@ -51,14 +52,14 @@ SymbolDeletion PreviewSymbolDeletion(const NativeProject& project, const fs::pat
     };
     for (const auto& symbol : symbols)
     {
-        const auto declaration = DeclarationLocation(project, symbol);
+        const auto declaration = DeclarationLocation(symbol);
         names.emplace(symbol.Id, symbol.Name);
         const auto location = symbol.Node.child("location");
         const auto body = location.attribute("bodyfile");
         const auto bodyStart = location.attribute("bodystart").as_uint();
         const auto bodyEnd = location.attribute("bodyend").as_uint();
         const auto unit = body && bodyStart ? project.Resolve(fs::u8path(body.value())) : declaration.Path;
-        const auto ast = ReadCppDeclarations(project, unit, symbol.Name);
+        const auto ast = ReadCppDeclarations(unit, symbol.Name);
         const auto recordDeclaration = [&](const SourceLocation& position, bool implementation) {
             const auto& source = sourceAt(position.Path);
             const auto node = FindCppDeclaration(ast, symbol, position, source, implementation && symbol.Kind == "function");
@@ -96,7 +97,7 @@ SymbolDeletion PreviewSymbolDeletion(const NativeProject& project, const fs::pat
         bool includesDeclaration = false;
         if (body && bodyStart)
         {
-            const auto definition = bodyEnd >= bodyStart ? ReadDefinition(project, symbol).Location :
+            const auto definition = bodyEnd >= bodyStart ? ReadDefinition(symbol).Location :
                 SourceLocation{project.Resolve(fs::u8path(body.value())), bodyStart};
             recordDeclaration(definition, bodyEnd >= bodyStart);
             includesDeclaration = definition.Path == declaration.Path &&

@@ -99,9 +99,9 @@ std::string FormatDocumentation(std::string_view comment, const std::string& pre
 
 }
 
-SourceEdit EditDocumentation(const NativeProject& project, const Symbol& symbol, std::string_view comment)
+SourceEdit EditDocumentation(const Symbol& symbol, std::string_view comment)
 {
-    return EditDocumentation(DeclarationLocation(project, symbol), comment);
+    return EditDocumentation(DeclarationLocation(symbol), comment);
 }
 
 /// @brief 在指定的声明或定义上预览 Doxygen 注释的新增或更新。

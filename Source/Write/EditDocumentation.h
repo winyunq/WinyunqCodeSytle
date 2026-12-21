@@ -12,7 +12,7 @@ std::pair<std::size_t, std::size_t> DocumentationRange(const std::string& source
 
 /// Insert or update the contiguous /// comment immediately above the indexed declaration.
 /// Passing an empty comment removes the existing documentation at that location.
-SourceEdit EditDocumentation(const NativeProject& project, const Symbol& symbol, std::string_view comment);
+SourceEdit EditDocumentation(const Symbol& symbol, std::string_view comment);
 
 /// Preview a documentation edit at an already resolved declaration or definition location.
 SourceEdit EditDocumentation(const SourceLocation& location, std::string_view comment);

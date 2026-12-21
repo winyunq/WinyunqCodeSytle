@@ -32,8 +32,9 @@ std::string ShortName(std::string_view name)
 }
 }
 
-std::vector<Symbol> FindSymbols(const fs::path& index, std::string_view name)
+std::vector<Symbol> FindSymbols(std::string_view name)
 {
+    const auto& index = ActiveIndex();
     const auto listing = Load(index / "index.xml");
     const auto shortName = ShortName(name.substr(0, name.find('(')));
     std::vector<Symbol> results;
@@ -73,9 +74,9 @@ std::vector<Symbol> FindSymbols(const fs::path& index, std::string_view name)
     return results;
 }
 
-Symbol SelectSymbol(const fs::path& index, std::string_view name)
+Symbol SelectSymbol(std::string_view name)
 {
-    auto symbols = FindSymbols(index, name);
+    auto symbols = FindSymbols(name);
     if (symbols.empty())
         throw std::runtime_error("C++ symbol not found: " + std::string(name));
     if (symbols.size() != 1)

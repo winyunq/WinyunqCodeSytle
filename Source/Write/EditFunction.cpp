@@ -92,8 +92,9 @@ std::string ParameterText(std::string_view source, const json& parameter)
 }
 }
 
-FunctionEdit EditFunctionSignature(const NativeProject& project, const Symbol& symbol, const json& signature)
+FunctionEdit EditFunctionSignature(const Symbol& symbol, const json& signature)
 {
+    const auto& project = ActiveProject();
     if (symbol.Kind != "function" || !signature.is_object() || signature.empty())
         throw std::runtime_error("Provide a signature change for a C++ function.");
     for (const auto& [key, value] : signature.items())
@@ -104,15 +105,15 @@ FunctionEdit EditFunctionSignature(const NativeProject& project, const Symbol& s
     if (signature.contains("name") && !std::regex_match(newName, identifier))
         throw std::runtime_error("Provide a valid C++ function name.");
 
-    const auto declaration = DeclarationLocation(project, symbol);
+    const auto declaration = DeclarationLocation(symbol);
     const auto indexed = symbol.Node.child("location");
     const auto definition = indexed.attribute("bodystart").as_uint()
-        ? std::optional<SourceDefinition>(ReadDefinition(project, symbol)) : std::nullopt;
+        ? std::optional<SourceDefinition>(ReadDefinition(symbol)) : std::nullopt;
     const auto unit = definition ? definition->Location.Path : declaration.Path;
     const bool inlineDefinition = definition && unit == declaration.Path && declaration.Line >= definition->Location.Line &&
         declaration.Line <= definition->EndLine;
     auto header = ReadBytes(declaration.Path);
-    const auto ast = ReadCppDeclarations(project, unit, symbol.Name);
+    const auto ast = ReadCppDeclarations(unit, symbol.Name);
     const auto declared = FindCppDeclaration(ast, symbol, declaration, header, inlineDefinition);
     const auto originalParameters = Parameters(declared);
     const auto doc = ReadDocumentation(symbol);
@@ -130,7 +131,19 @@ FunctionEdit EditFunctionSignature(const NativeProject& project, const Symbol& s
     {
         proposed = signature.at("parameters").get<std::vector<std::string>>();
         const auto probeIndex = project.IndexDeclaration("void CodeStyleProposedSignature(" + Join(proposed) + ");\n");
-        const auto probe = FindSymbols(probeIndex, "CodeStyleProposedSignature");
+        const auto previousIndex = ActiveIndex();
+        SetActiveIndex(probeIndex);
+        std::vector<Symbol> probe;
+        try
+        {
+            probe = FindSymbols("CodeStyleProposedSignature");
+        }
+        catch (...)
+        {
+            SetActiveIndex(previousIndex);
+            throw;
+        }
+        SetActiveIndex(previousIndex);
         if (probe.size() != 1)
             throw std::runtime_error("Doxygen could not parse the new C++ parameter declarations.");
         const auto compact = [](std::string text) {
@@ -255,11 +268,11 @@ FunctionEdit EditFunctionSignature(const NativeProject& project, const Symbol& s
     return result;
 }
 
-SourceEdit EditFunctionBody(const NativeProject& project, const Symbol& symbol, const std::string& body)
+SourceEdit EditFunctionBody(const Symbol& symbol, const std::string& body)
 {
     if (symbol.Kind != "function" || body.size() < 2 || body.front() != '{' || body.back() != '}')
         throw std::runtime_error("Provide a function body enclosed in braces.");
-    const auto definition = ReadDefinition(project, symbol);
+    const auto definition = ReadDefinition(symbol);
     const auto& location = definition.Location;
     auto before = ReadBytes(location.Path);
     if (definition.ByteOffset > before.size() ||
@@ -273,7 +286,7 @@ SourceEdit EditFunctionBody(const NativeProject& project, const Symbol& symbol, 
         after.replace(start, indexedBody.size(), body);
         return {location.Path, std::move(before), std::move(after)};
     }
-    const auto declaration = FindCppDeclaration(ReadCppDeclarations(project, location.Path, symbol.Name),
+    const auto declaration = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name),
                                                 symbol, location, before, true);
     const auto& range = Child(declaration, "CompoundStmt")->at("range");
     const auto start = Offset(range.at("begin"));
@@ -282,19 +295,19 @@ SourceEdit EditFunctionBody(const NativeProject& project, const Symbol& symbol, 
     return {location.Path, std::move(before), std::move(after)};
 }
 
-SourceEdit AddMember(const NativeProject& project, const Symbol& symbol, const std::string& declaration)
+SourceEdit AddMember(const Symbol& symbol, const std::string& declaration)
 {
     if ((symbol.Kind != "class" && symbol.Kind != "struct") || declaration.empty() || declaration.back() != ';')
         throw std::runtime_error("Provide a member declaration ending in a semicolon and a target class or struct.");
-    const auto location = DeclarationLocation(project, symbol);
+    const auto location = DeclarationLocation(symbol);
     auto before = ReadBytes(location.Path);
-    const auto record = FindCppDeclaration(ReadCppDeclarations(project, location.Path, symbol.Name), symbol, location, before);
+    const auto record = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name), symbol, location, before);
     const auto end = Offset(record.at("range").at("end"));
     const auto newline = before.find("\r\n") == std::string::npos ? "\n" : "\r\n";
     const auto addition = std::string(newline) + "    " + declaration + newline;
     auto after = before;
     after.insert(end, addition);
-    const auto updated = FindCppDeclaration(ReadCppDeclarations(project, location.Path, symbol.Name, &after),
+    const auto updated = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name, &after),
                                             symbol, location, after);
     if (Offset(updated.at("range").at("end")) != end + addition.size())
         throw std::runtime_error("The new declaration must remain inside the target class.");

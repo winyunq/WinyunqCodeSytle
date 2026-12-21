@@ -1343,9 +1343,26 @@ bool Published(pugi::xml_node node)
                != std::string::npos;
 }
 
-nlohmann::json GenerateWebsite(NativeProject& project, const nlohmann::json& profile, const std::string& audience,
-                               bool publish)
+namespace
 {
+const nlohmann::json* CurrentProfile = nullptr;
+}
+
+const nlohmann::json& ActiveProfile()
+{
+    static const nlohmann::json empty = nlohmann::json::object();
+    return CurrentProfile ? *CurrentProfile : empty;
+}
+
+void SetActiveProfile(const nlohmann::json* profile)
+{
+    CurrentProfile = profile;
+}
+
+nlohmann::json GenerateWebsite(const std::string& audience, bool publish)
+{
+    auto& project = ActiveProject();
+    const auto& profile = ActiveProfile();
     if (audience != "both" && audience != "user" && audience != "developer")
         throw std::runtime_error("Choose the user, developer, or both website audiences.");
     auto config = profile.value("documentation", json::object());
@@ -1422,7 +1439,7 @@ nlohmann::json GenerateWebsite(NativeProject& project, const nlohmann::json& pro
         }
     }
     if (publish)
-        result["publication"] = PublishWebsite(project, output, config.value("branch", "Documentation"),
+        result["publication"] = PublishWebsite(output, config.value("branch", "Documentation"),
                                                    config.value("remote", "origin"));
     return result;
 }

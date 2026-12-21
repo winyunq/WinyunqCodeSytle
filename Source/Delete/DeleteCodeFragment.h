@@ -5,5 +5,5 @@
 namespace WinyunqCodeSytle
 {
 /// Preview deletion of one uniquely matched C++ source fragment.
-SourceEdit DeleteCodeFragment(const NativeProject& project, const fs::path& path, std::string_view code);
+SourceEdit DeleteCodeFragment(const fs::path& path, std::string_view code);
 }

@@ -13,5 +13,5 @@ struct SourceDefinition
 };
 
 /// Read a symbol's definition from the indexed source file and line range.
-SourceDefinition ReadDefinition(const NativeProject& project, const Symbol& symbol);
+SourceDefinition ReadDefinition(const Symbol& symbol);
 }
