@@ -1,3 +1,6 @@
+/// @file
+/// @brief 整体清除符号或头文件顶部的连续 Doxygen 注释块。
+/// @details 自动识别并保留 UFUNCTION/UPROPERTY 等 UE 反射宏，避免手删注释时误伤宏声明。
 #pragma once
 
 #include <string>

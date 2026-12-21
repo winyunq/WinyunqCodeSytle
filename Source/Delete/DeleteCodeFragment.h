@@ -1,3 +1,6 @@
+/// @file
+/// @brief 从源文件中精确删除唯一匹配的代码片段。
+/// @details 适用于清理多余的 include、死代码或局部语句，未唯一匹配时直接拒绝以防误删。
 #pragma once
 
 #include <string>

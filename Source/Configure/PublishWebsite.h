@@ -1,3 +1,6 @@
+/// @file
+/// @brief 将生成的静态文档隔离提交并推送到独立文档分支，不污染当前开发工作区。
+/// @details 通过临时 git worktree 整体替换目标分支快照，确保每次文档发布只包含真实差异且不干扰正在进行的代码改动。
 #pragma once
 
 #include <string>

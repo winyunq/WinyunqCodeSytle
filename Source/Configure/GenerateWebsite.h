@@ -1,3 +1,6 @@
+/// @file
+/// @brief 从源码和 Doxygen 注释一键生成多语言静态 API 文档网站。
+/// @details 按 Docs/McpDocumentation.json 区分对外公开接口（user）与完整内部实现（developer），解决代码与文档脱节的问题。
 #pragma once
 
 #include <string>

@@ -1,3 +1,6 @@
+/// @file
+/// @brief 按 Doxygen 标签结构原地更新符号或文件头注释，避免整段重写破坏原有格式与遗漏标签。
+/// @details 支持任意 Doxygen 标签键（无白名单限制），自动保留缩进、换行与已有参数方向标注并直接落盘。
 #pragma once
 
 #include <string>

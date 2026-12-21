@@ -1,3 +1,6 @@
+/// @file
+/// @brief 以语义边界安全修改 C++ 函数签名、函数体或向类内新增成员。
+/// @details 借助 Clang AST 同步更新声明与定义并校验语法，解决纯文本替换容易错位或漏改头文件的问题。
 #pragma once
 
 #include <string>

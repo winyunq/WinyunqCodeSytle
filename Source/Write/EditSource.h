@@ -1,3 +1,6 @@
+/// @file
+/// @brief 在源文件中对唯一匹配的精确代码片段执行原子替换。
+/// @details 要求待替换片段在文件内恰好出现一次，兼顾通用修改能力与防误改安全性。
 #pragma once
 
 #include <string>

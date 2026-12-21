@@ -425,5 +425,215 @@
     "source_hash": "f77bd09820f8d07f6857fe7cf3bd4bac59a18e70f447d4e14202fd1cadee8f4b",
     "translated_source_hash": "f77bd09820f8d07f6857fe7cf3bd4bac59a18e70f447d4e14202fd1cadee8f4b",
     "translation": "Either a single symbol name string or a JSON array of symbol names/signatures/IDs."
+  },
+  {
+    "id": "SelectProject.h:file:brief",
+    "source": "统一切换当前会话的全局激活项目，避免每个接口重复传递项目根路径。",
+    "source_hash": "0d681bb7495fb73396e416cd383a7bbd7e454593d646d61d38453616476f5632",
+    "translated_source_hash": "0d681bb7495fb73396e416cd383a7bbd7e454593d646d61d38453616476f5632",
+    "translation": "Switch the global active project for the session so other APIs never need repeated project path arguments."
+  },
+  {
+    "id": "SelectProject.h:file:details",
+    "source": "其他读写删接口默认相对当前项目根目录定位文件并共享其符号索引；切换项目时自动清空旧索引缓存。",
+    "source_hash": "6804cdf5cbdc2456f298540a4b8bb0cc2448a7886dd1890cfb5993f5684d38d0",
+    "translated_source_hash": "6804cdf5cbdc2456f298540a4b8bb0cc2448a7886dd1890cfb5993f5684d38d0",
+    "translation": "All read, write, and delete APIs resolve relative paths and share symbol indexes against this active root; switching projects clears stale index caches."
+  },
+  {
+    "id": "GenerateWebsite.h:file:brief",
+    "source": "从源码和 Doxygen 注释一键生成多语言静态 API 文档网站。",
+    "source_hash": "34d18252fbb36c522cb3f7117ef3abf43630e7fd4dbbd81e8bb85b6b7fda4d52",
+    "translated_source_hash": "34d18252fbb36c522cb3f7117ef3abf43630e7fd4dbbd81e8bb85b6b7fda4d52",
+    "translation": "Generate the multi-language static API documentation website directly from C++ sources and Doxygen comments."
+  },
+  {
+    "id": "GenerateWebsite.h:file:details",
+    "source": "按 Docs/McpDocumentation.json 区分对外公开接口（user）与完整内部实现（developer），解决代码与文档脱节的问题。",
+    "source_hash": "a4287d775a4f9e60cadb7b47d772975c83ba97827032cc14ba3e1aec13876618",
+    "translated_source_hash": "a4287d775a4f9e60cadb7b47d772975c83ba97827032cc14ba3e1aec13876618",
+    "translation": "Separates public API headers (user) from full sources (developer) via Docs/McpDocumentation.json so documentation stays synchronized with code."
+  },
+  {
+    "id": "PublishWebsite.h:file:brief",
+    "source": "将生成的静态文档隔离提交并推送到独立文档分支，不污染当前开发工作区。",
+    "source_hash": "0162a510cd85af5f3b8332a7d4e8c4cd958e7eb401ee97be90a7e027c05fed33",
+    "translated_source_hash": "0162a510cd85af5f3b8332a7d4e8c4cd958e7eb401ee97be90a7e027c05fed33",
+    "translation": "Publish a generated static website to a dedicated documentation branch without touching the active working tree."
+  },
+  {
+    "id": "PublishWebsite.h:file:details",
+    "source": "通过临时 git worktree 整体替换目标分支快照，确保每次文档发布只包含真实差异且不干扰正在进行的代码改动。",
+    "source_hash": "e3bef9aef41ebc2ac426da2bc1ca68a5b63329c3cf7d5be476124c0b6d70647f",
+    "translated_source_hash": "e3bef9aef41ebc2ac426da2bc1ca68a5b63329c3cf7d5be476124c0b6d70647f",
+    "translation": "Uses an isolated temporary git worktree to replace the branch snapshot cleanly so each commit contains only real diffs."
+  },
+  {
+    "id": "FindReferences.h:file:brief",
+    "source": "判断一个 C++ 符号在项目中是否被使用，并精确列出全部调用与引用位置。",
+    "source_hash": "529ebbbc4f380e3e8178fab41184c9ceb7be1e71ff7fddc083a63c795312e932",
+    "translated_source_hash": "529ebbbc4f380e3e8178fab41184c9ceb7be1e71ff7fddc083a63c795312e932",
+    "translation": "Determine whether a C++ symbol is used in the project and list every semantic reference site."
+  },
+  {
+    "id": "FindReferences.h:file:details",
+    "source": "基于 Clang AST 匹配真实语义引用并排除声明本身，用于删改符号或重构前的安全影响面评估。",
+    "source_hash": "920d5b1c2d1dafabdfe738697c1d20db2e370dd2ebbc54fbd7e332da579aa333",
+    "translated_source_hash": "920d5b1c2d1dafabdfe738697c1d20db2e370dd2ebbc54fbd7e332da579aa333",
+    "translation": "Uses Clang AST matching while excluding declarations themselves to assess impact safely before refactoring or deleting symbols."
+  },
+  {
+    "id": "FindSymbols.h:file:brief",
+    "source": "在项目中按名称或签名快速检索 C++ 符号，解决重载消歧与定位声明文件的问题。",
+    "source_hash": "00916d746491c32e94f08d8a2711a0d8dc3f09a831f0ab6e9ad15e26d42eb60b",
+    "translated_source_hash": "00916d746491c32e94f08d8a2711a0d8dc3f09a831f0ab6e9ad15e26d42eb60b",
+    "translation": "Search C++ symbols in the active project by name or signature to locate declarations and disambiguate overloads."
+  },
+  {
+    "id": "FindSymbols.h:file:details",
+    "source": "返回所有候选符号的唯一索引 ID、完整签名与声明行号，作为后续读取或编辑操作的精确入口。",
+    "source_hash": "8dbfa998063ba293be34397584dfd30c90029028f9a032ac589d0a97b02f19d0",
+    "translated_source_hash": "8dbfa998063ba293be34397584dfd30c90029028f9a032ac589d0a97b02f19d0",
+    "translation": "Returns each candidate's unique index ID, full signature, and declaration location as exact inputs for read and edit operations."
+  },
+  {
+    "id": "ReadDeclaration.h:file:brief",
+    "source": "在不打开整个源文件的前提下，精确获取指定 C++ 符号的声明签名与位置。",
+    "source_hash": "11db0688e9e05c2f059e9f4135920ae92ed4d5c460e050d3c771e7f0e18e3f3a",
+    "translated_source_hash": "11db0688e9e05c2f059e9f4135920ae92ed4d5c460e050d3c771e7f0e18e3f3a",
+    "translation": "Inspect a C++ symbol's exact declaration text and location without loading the entire source file."
+  },
+  {
+    "id": "ReadDeclaration.h:file:details",
+    "source": "适用于快速确认函数参数、返回类型或类声明，减少上下文噪音。",
+    "source_hash": "5ac0668fb2cbc0da519bcfc0ebbc5a81f86ec390fa1c96f0883adfcc92c984ef",
+    "translated_source_hash": "5ac0668fb2cbc0da519bcfc0ebbc5a81f86ec390fa1c96f0883adfcc92c984ef",
+    "translation": "Ideal for verifying signatures, return types, or type declarations with minimal context overhead."
+  },
+  {
+    "id": "ReadDefinition.h:file:brief",
+    "source": "直接提取指定 C++ 符号的完整实现源码与起止行号。",
+    "source_hash": "e31a83eeee0780f0b7f79ba9115b7300a2ceafbd9b7eaf4192641ee37de7537f",
+    "translated_source_hash": "e31a83eeee0780f0b7f79ba9115b7300a2ceafbd9b7eaf4192641ee37de7537f",
+    "translation": "Extract the complete implementation source code and line range of a C++ symbol."
+  },
+  {
+    "id": "ReadDefinition.h:file:details",
+    "source": "用于阅读函数逻辑或在调用 EditFunctionBody 修改实现前获取精确上下文。",
+    "source_hash": "b683d5239afa9d8842fde74bc9d2f59433be9fa374c1264cc7ae1c95ff6d571f",
+    "translated_source_hash": "b683d5239afa9d8842fde74bc9d2f59433be9fa374c1264cc7ae1c95ff6d571f",
+    "translation": "Used to inspect function logic or gather exact context before replacing a body with EditFunctionBody."
+  },
+  {
+    "id": "ReadDocumentation.h:file:brief",
+    "source": "读取符号或头文件上已有的结构化 Doxygen 注释内容。",
+    "source_hash": "afb976ddc20ef51e10e9bbd4afdaa20ea2e75a15af13ea29aafdf31f297f973d",
+    "translated_source_hash": "afb976ddc20ef51e10e9bbd4afdaa20ea2e75a15af13ea29aafdf31f297f973d",
+    "translation": "Read structured Doxygen documentation attached to a C++ symbol or header file."
+  },
+  {
+    "id": "ReadDocumentation.h:file:details",
+    "source": "将注释拆解为摘要、详情、参数与返回值等结构化字段，便于审校或增量更新文档。",
+    "source_hash": "0d0601939273c0e0b185fa40170c4e1e90f39b0d9f0b13cb8900f3d3f85190f6",
+    "translated_source_hash": "0d0601939273c0e0b185fa40170c4e1e90f39b0d9f0b13cb8900f3d3f85190f6",
+    "translation": "Returns parsed brief, details, parameters, and return fields for auditing or incremental updates."
+  },
+  {
+    "id": "ReadTypeMembers.h:file:brief",
+    "source": "快速查看 C++ 类或结构体的继承关系与全部成员清单及访问权限。",
+    "source_hash": "308980b83b2c4bc6eda0aa6cb450ce0792d9d8a6d1863702580759b98705c9cd",
+    "translated_source_hash": "308980b83b2c4bc6eda0aa6cb450ce0792d9d8a6d1863702580759b98705c9cd",
+    "translation": "Inspect a C++ class or struct's direct base types, member declarations, and access levels."
+  },
+  {
+    "id": "ReadTypeMembers.h:file:details",
+    "source": "无需通读整份头文件即可掌握类型结构，用于接口审阅或新增成员前的上下文确认。",
+    "source_hash": "b13258e9c7547d336044b4907a77ce993c82d89b9f37b89ae2e16e7f624be7a4",
+    "translated_source_hash": "b13258e9c7547d336044b4907a77ce993c82d89b9f37b89ae2e16e7f624be7a4",
+    "translation": "Provides a concise structural view of a type without reading the full header, useful before adding members."
+  },
+  {
+    "id": "EditDocumentation.h:file:brief",
+    "source": "按 Doxygen 标签结构原地更新符号或文件头注释，避免整段重写破坏原有格式与遗漏标签。",
+    "source_hash": "13ac34ed00b2b0439d05b55141ad4e22c7278af051db5a458858a256c821ec6d",
+    "translated_source_hash": "13ac34ed00b2b0439d05b55141ad4e22c7278af051db5a458858a256c821ec6d",
+    "translation": "Update Doxygen documentation on symbols or header files in place by tag structure without breaking formatting."
+  },
+  {
+    "id": "EditDocumentation.h:file:details",
+    "source": "支持任意 Doxygen 标签键（无白名单限制），自动保留缩进、换行与已有参数方向标注并直接落盘。",
+    "source_hash": "502aea5d53788c9d5a5db9a05ead00a497e2d92cc598838a15b8d89148024fc4",
+    "translated_source_hash": "502aea5d53788c9d5a5db9a05ead00a497e2d92cc598838a15b8d89148024fc4",
+    "translation": "Accepts arbitrary Doxygen tag keys without a whitelist, preserving indentation, line endings, and parameter directions while writing directly to disk."
+  },
+  {
+    "id": "EditFunction.h:file:brief",
+    "source": "以语义边界安全修改 C++ 函数签名、函数体或向类内新增成员。",
+    "source_hash": "11a3ba2b59a81b7f5c96f14d2031776d93597a446139972b6e65f3051bda9da3",
+    "translated_source_hash": "11a3ba2b59a81b7f5c96f14d2031776d93597a446139972b6e65f3051bda9da3",
+    "translation": "Safely edit C++ function signatures, replace function bodies, or add class members using AST boundaries."
+  },
+  {
+    "id": "EditFunction.h:file:details",
+    "source": "借助 Clang AST 同步更新声明与定义并校验语法，解决纯文本替换容易错位或漏改头文件的问题。",
+    "source_hash": "262bc15663e7b7c8f045df9df719d187a438cf6ec969774ed810f531215959d0",
+    "translated_source_hash": "262bc15663e7b7c8f045df9df719d187a438cf6ec969774ed810f531215959d0",
+    "translation": "Keeps declarations and definitions synchronized and validates syntax via Clang instead of fragile plain-text replacement."
+  },
+  {
+    "id": "EditSource.h:file:brief",
+    "source": "在源文件中对唯一匹配的精确代码片段执行原子替换。",
+    "source_hash": "bbdbd4605e4f3b6a3bb81c2edd92479f9aa8d06381f4f9c801434d0f8b50e9ea",
+    "translated_source_hash": "bbdbd4605e4f3b6a3bb81c2edd92479f9aa8d06381f4f9c801434d0f8b50e9ea",
+    "translation": "Replace one exact, uniquely matched C++ source fragment in a file."
+  },
+  {
+    "id": "EditSource.h:file:details",
+    "source": "要求待替换片段在文件内恰好出现一次，兼顾通用修改能力与防误改安全性。",
+    "source_hash": "7c4b1d3f9e0bc785c330de9532fbf8869eea5b9b7515c0ed828ae084540f53a1",
+    "translated_source_hash": "7c4b1d3f9e0bc785c330de9532fbf8869eea5b9b7515c0ed828ae084540f53a1",
+    "translation": "Requires the target fragment to appear exactly once so general edits never silently hit the wrong occurrence."
+  },
+  {
+    "id": "DeleteCodeFragment.h:file:brief",
+    "source": "从源文件中精确删除唯一匹配的代码片段。",
+    "source_hash": "1fae2ef77afe8166f674635c9bfcd796e63ce9d710365cad2f102f6fbfd56600",
+    "translated_source_hash": "1fae2ef77afe8166f674635c9bfcd796e63ce9d710365cad2f102f6fbfd56600",
+    "translation": "Remove one exact, uniquely matched C++ source fragment from a file."
+  },
+  {
+    "id": "DeleteCodeFragment.h:file:details",
+    "source": "适用于清理多余的 include、死代码或局部语句，未唯一匹配时直接拒绝以防误删。",
+    "source_hash": "15a997f0f289166fbb8118b91ad37c2ef9ab97ee3fcf2a380e07aaf18485d7ab",
+    "translated_source_hash": "15a997f0f289166fbb8118b91ad37c2ef9ab97ee3fcf2a380e07aaf18485d7ab",
+    "translation": "Designed for cleaning up obsolete includes or dead statements, rejecting ambiguous matches to prevent accidental deletion."
+  },
+  {
+    "id": "DeleteDocumentation.h:file:brief",
+    "source": "整体清除符号或头文件顶部的连续 Doxygen 注释块。",
+    "source_hash": "33e157d4351c25b00cc7e42d43afcc1d5aa1f1cbbb401edc5bffb95ed67ff3f6",
+    "translated_source_hash": "33e157d4351c25b00cc7e42d43afcc1d5aa1f1cbbb401edc5bffb95ed67ff3f6",
+    "translation": "Remove the contiguous Doxygen documentation block above a symbol or at the top of a header file."
+  },
+  {
+    "id": "DeleteDocumentation.h:file:details",
+    "source": "自动识别并保留 UFUNCTION/UPROPERTY 等 UE 反射宏，避免手删注释时误伤宏声明。",
+    "source_hash": "f9818afb50cbef7751626c7a36cabd9426b522b739677c08e9882cafda165882",
+    "translated_source_hash": "f9818afb50cbef7751626c7a36cabd9426b522b739677c08e9882cafda165882",
+    "translation": "Preserves UE reflection macros such as UFUNCTION and UPROPERTY so deleting comments never damages reflection metadata."
+  },
+  {
+    "id": "DeleteSymbols.h:file:brief",
+    "source": "在确保无外部引用的前提下，一次性清理符号的声明、定义及前置注释。",
+    "source_hash": "e714549dc57f60693cc1f7da53e24f760cd8ae80144dc114502926ea7426fe4b",
+    "translated_source_hash": "e714549dc57f60693cc1f7da53e24f760cd8ae80144dc114502926ea7426fe4b",
+    "translation": "Delete one or more C++ symbols—including declarations, definitions, and docs—only when no external references remain."
+  },
+  {
+    "id": "DeleteSymbols.h:file:details",
+    "source": "删除前通过 Clang 扫描全项目引用，杜绝删完符号导致工程编不过的问题；支持批量删除互相引用的死代码。",
+    "source_hash": "136158de939ecc6a3370ed6d76719b960b5abf539e783d3a256d6df004c45485",
+    "translated_source_hash": "136158de939ecc6a3370ed6d76719b960b5abf539e783d3a256d6df004c45485",
+    "translation": "Verifies project-wide references via Clang before writing so deletions never break compilation; batch-internal references do not block removal."
   }
 ]

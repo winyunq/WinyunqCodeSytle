@@ -1,3 +1,6 @@
+/// @file
+/// @brief 直接提取指定 C++ 符号的完整实现源码与起止行号。
+/// @details 用于阅读函数逻辑或在调用 EditFunctionBody 修改实现前获取精确上下文。
 #pragma once
 
 #include <string>
