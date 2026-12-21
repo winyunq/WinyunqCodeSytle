@@ -293,14 +293,7 @@ private:
             throw std::runtime_error("Provide a C++ symbol name or index ID.");
         const auto view = args.value("view", args.contains("query") ? "brief" : "overview");
         if (view == "references" || view == "uses")
-        {
-            const auto references = FindReferences(name);
-            json items = json::array();
-            for (const auto& reference : references)
-                items.push_back({{"file", reference.File}, {"line", reference.Line},
-                                 {"column", reference.Column}, {"symbol", reference.Symbol}});
-            return {{"symbol", name}, {"used", !references.empty()}, {"references", std::move(items)}};
-        }
+            return {{"content", TextContent(FindReferences(name))}};
         const auto matches = Matches(args, name);
         if (view == "brief" || view == "symbols")
             return {{"symbols", Candidates(matches)}};

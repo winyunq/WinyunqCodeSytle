@@ -3,10 +3,12 @@
 #include "Configure/NativeProject.h"
 
 #include <algorithm>
+#include <json.hpp>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <tuple>
+#include <vector>
 
 namespace WinyunqCodeSytle
 {
@@ -41,39 +43,38 @@ std::vector<fs::path> CollectUnits(const NativeProject& project)
 }
 }
 
-std::vector<Reference> FindReferences(std::string_view symbol)
+std::string FindReferences(std::string_view symbol)
 {
     if (symbol.empty())
         throw std::runtime_error("Symbol name must not be empty.");
 
+    const std::string target(symbol);
     const auto& project = ActiveProject();
     const auto units = CollectUnits(project);
-    if (units.empty())
-        return {};
 
-    const std::string target(symbol);
-    std::istringstream output(project.QueryCppReferences(units, {target}));
-    static const std::regex pattern(R"place(^(.+):([0-9]+):([0-9]+): note: "(decl|use)" binds here\s*$)place");
-
-    std::vector<Reference> result;
-    for (std::string line; std::getline(output, line); )
+    std::vector<std::tuple<std::string, unsigned, unsigned>> sites;
+    if (!units.empty())
     {
-        std::smatch match;
-        if (!std::regex_match(line, match, pattern) || match[4] != "use")
-            continue;
-        const auto canonical = fs::weakly_canonical(fs::u8path(match[1].str()));
-        const auto relative = canonical.lexically_relative(project.Root);
-        const auto file = relative.empty() ? canonical.generic_u8string() : relative.generic_u8string();
-        result.push_back({file, static_cast<unsigned>(std::stoul(match[2].str())),
-                          static_cast<unsigned>(std::stoul(match[3].str())), target});
+        std::istringstream output(project.QueryCppReferences(units, {target}));
+        static const std::regex pattern(R"place(^(.+):([0-9]+):([0-9]+): note: "(decl|use)" binds here\s*$)place");
+        for (std::string line; std::getline(output, line); )
+        {
+            std::smatch match;
+            if (!std::regex_match(line, match, pattern) || match[4] != "use")
+                continue;
+            const auto canonical = fs::weakly_canonical(fs::u8path(match[1].str()));
+            const auto relative = canonical.lexically_relative(project.Root);
+            const auto file = relative.empty() ? canonical.generic_u8string() : relative.generic_u8string();
+            sites.emplace_back(file, static_cast<unsigned>(std::stoul(match[2].str())),
+                               static_cast<unsigned>(std::stoul(match[3].str())));
+        }
+        std::sort(sites.begin(), sites.end());
+        sites.erase(std::unique(sites.begin(), sites.end()), sites.end());
     }
 
-    std::sort(result.begin(), result.end(), [](const Reference& a, const Reference& b) {
-        return std::tie(a.File, a.Line, a.Column, a.Symbol) < std::tie(b.File, b.Line, b.Column, b.Symbol);
-    });
-    result.erase(std::unique(result.begin(), result.end(), [](const Reference& a, const Reference& b) {
-        return std::tie(a.File, a.Line, a.Column, a.Symbol) == std::tie(b.File, b.Line, b.Column, b.Symbol);
-    }), result.end());
-    return result;
+    nlohmann::json items = nlohmann::json::array();
+    for (const auto& [file, line, column] : sites)
+        items.push_back({{"file", file}, {"line", line}, {"column", column}});
+    return nlohmann::json{{"symbol", target}, {"used", !sites.empty()}, {"references", std::move(items)}}.dump();
 }
 }
