@@ -9,14 +9,11 @@
 namespace WinyunqCodeSytle
 {
 /// @brief 读取指定 C++ 符号的完整定义源码及起止行号。
-/// @details 从定义所在源文件提取完整实现代码和起止行范围，便于在修改函数体前直接获取精确源码。
-/// @param symbol 符号名、限定名、签名或索引 ID，需唯一匹配；无定义或存在重载歧义时抛出异常。
-/// @return JSON 字符串：`{"symbol": "...", "path": "...", "line": 1, "end_line": 20, "code": "..."}`。
-/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
+/// @details 用于在阅读实现或修改函数体前直接获取精确源码边界。
+/// @param symbol 目标符号名、限定名、签名或索引标识，需唯一匹配；无定义或存在歧义时抛出异常。
+/// @pre 调用前需先选定激活项目。
+/// @return JSON 字符串，包含符号名、相对路径、起止行号与定义源码。
 /// @see ReadDeclaration
 /// @see EditFunctionBody
-/// @code{.cpp}
-/// std::string def = ReadDefinition("WinyunqCodeSytle::FindReferences");
-/// @endcode
 std::string ReadDefinition(std::string_view symbol);
 }

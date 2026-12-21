@@ -8,17 +8,14 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief 将生成的 API 静态网页提交并推送到指定文档分支。
-/// @details 在隔离的临时 git worktree 中替换目标分支快照并提交推送，不会触碰或污染当前工作区与暂存区。
-/// @param outputDir 已生成的网页目录路径（相对激活项目根目录或绝对路径）。
-/// @param branch 目标文档分支名；若分支尚不存在则自动创建孤立分支。
-/// @param remoteName 推送目标 git remote 名称，默认 "origin"。
-/// @return JSON 字符串：`{"status": "...", "branch": "...", "commit": "..."}`。
-/// @pre 调用前需先通过 @ref GenerateWebsite 生成网页目录。
+/// @brief 将已生成的静态文档目录隔离提交并推送到指定文档分支。
+/// @details 发布过程不触碰当前开发分支的工作区与暂存区；若目标分支不存在则自动初始化。
+/// @param branch 目标文档分支名。
+/// @param outputDir 已生成的静态网站目录路径，可为项目相对路径或绝对路径。
+/// @param remoteName 推送目标远端名，默认 origin。
+/// @pre 调用前需已生成目标文档目录。
+/// @return JSON 字符串，包含发布状态、目标分支名与提交标识。
 /// @see GenerateWebsite
-/// @code{.cpp}
-/// std::string res = PublishWebsite("Saved/Documentation/Website", "release");
-/// @endcode
 std::string PublishWebsite(std::string_view outputDir, std::string_view branch,
                            std::string_view remoteName = "origin");
 }

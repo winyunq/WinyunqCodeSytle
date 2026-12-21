@@ -9,14 +9,11 @@
 namespace WinyunqCodeSytle
 {
 /// @brief 在确认无外部引用后删除一个或多个 C++ 符号及其声明、定义与注释。
-/// @details 删除前通过 Clang 检查全项目引用（同批次符号间的互相引用不阻塞删除）；若仍有外部引用则不改文件并返回全部引用位置，否则直接落盘删除。
-/// @param targetsJson 单个符号名字符串，或符号名/签名/索引 ID 的 JSON 数组。
-/// @return 删除成功返回 `{"status": "applied", "files": [...], "diff": [...]}`；仍有外部引用返回 `{"status": "referenced", "remaining_references": [{"path": "...", "line": 1, "symbol": "..."}]}`。
-/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
+/// @details 同批次符号间的互相引用不阻塞删除；若仍存在外部引用则保持文件不变并返回剩余引用位置。
+/// @param targetsJson 单个符号名字符串，或包含符号名、签名或索引标识的 JSON 数组。
+/// @pre 调用前需先选定激活项目。
+/// @return JSON 字符串；删除成功返回应用状态与变更差异，仍有外部引用时返回剩余引用列表。
 /// @see FindReferences
 /// @see DeleteCodeFragment
-/// @code{.cpp}
-/// std::string res = DeleteSymbols("["MyNamespace::LegacyHelper"]");
-/// @endcode
 std::string DeleteSymbols(std::string_view targetsJson);
 }

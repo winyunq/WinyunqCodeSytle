@@ -8,16 +8,13 @@
 
 namespace WinyunqCodeSytle
 {
-/// @brief 从指定源文件中删除唯一匹配的精确代码片段并落盘。
-/// @details 确认 code 在目标文件中唯一匹配后直接删除落盘；未找到或匹配多处时抛出异常。
-/// @param path 相对于激活项目根目录的源文件路径。
+/// @brief 从指定源文件中精确删除唯一匹配的代码片段并落盘。
+/// @details 仅当目标片段在文件中唯一匹配时执行删除；未找到或匹配多处时抛出异常以防误删。
 /// @param code 待删除的精确源码片段，必须在文件中唯一匹配。
-/// @return JSON 字符串：`{"status": "applied"|"unchanged", "files": [...], "diff": [...]}`。
-/// @pre 调用前需先通过 @ref SelectProject 配置激活项目。
+/// @param path 相对于激活项目根目录的源文件路径。
+/// @pre 调用前需先选定激活项目。
+/// @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
 /// @see EditSource
 /// @see DeleteSymbols
-/// @code{.cpp}
-/// std::string res = DeleteCodeFragment("Source/App.cpp", "#include \"Unused.h\"\n");
-/// @endcode
 std::string DeleteCodeFragment(std::string_view path, std::string_view code);
 }
