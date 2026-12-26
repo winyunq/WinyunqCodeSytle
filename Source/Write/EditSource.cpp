@@ -339,41 +339,47 @@ std::size_t FindLeadingPropertyAnnotation(std::string_view beforeDeclaration)
 
 std::vector<SourceChange> SourceChanges(const SourceEdit& edit)
 {
-    auto before = SourceTokens(edit.Before);
-    auto after = SourceTokens(edit.After);
-    const auto first = static_cast<std::size_t>(
-        std::mismatch(before.begin(), before.end(), after.begin(), after.end()).first - before.begin());
+    auto splitLines = [](std::string_view text) {
+        std::vector<std::string> lines;
+        std::size_t pos = 0;
+        while (pos < text.size())
+        {
+            const auto nl = text.find('\n', pos);
+            if (nl == std::string_view::npos)
+            {
+                lines.emplace_back(text.substr(pos));
+                break;
+            }
+            lines.emplace_back(text.substr(pos, nl - pos));
+            pos = nl + 1;
+        }
+        return lines;
+    };
+    auto before = splitLines(edit.Before);
+    auto after = splitLines(edit.After);
+    std::size_t first = 0;
+    while (first < before.size() && first < after.size() && before[first] == after[first])
+        ++first;
     while (before.size() > first && after.size() > first && before.back() == after.back())
     {
         before.pop_back();
         after.pop_back();
     }
-
-    const auto changes = CompareTokens(before, after, first);
-    std::vector<SourceChange> result;
-    std::size_t oldToken = first;
-    std::size_t newToken = first;
-    for (std::size_t i = 0; i < changes.size();)
-    {
-        if (changes[i] == Change::Keep)
+    auto joinLines = [](const std::vector<std::string>& lines, std::size_t start) {
+        std::string out;
+        for (std::size_t i = start; i < lines.size(); ++i)
         {
-            ++i;
-            ++oldToken;
-            ++newToken;
-            continue;
+            if (i > start)
+                out += '\n';
+            out += lines[i];
         }
-        const auto oldStart = oldToken;
-        const auto newStart = newToken;
-        while (i < changes.size() && changes[i] != Change::Keep)
-        {
-            if (changes[i++] == Change::Remove)
-                ++oldToken;
-            else
-                ++newToken;
-        }
-        result.push_back({RenderTokens(before, oldStart, oldToken), RenderTokens(after, newStart, newToken)});
-    }
-    return result;
+        return out;
+    };
+    auto removed = joinLines(before, first);
+    auto added = joinLines(after, first);
+    if (removed.empty() && added.empty())
+        return {};
+    return {{std::move(removed), std::move(added)}};
 }
 
 namespace

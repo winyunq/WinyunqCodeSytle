@@ -214,6 +214,21 @@ private:
         if (matches.empty())
             if (auto file = FindFileSymbol(name))
                 matches.push_back(std::move(*file));
+        const auto kind = args.value("kind", "");
+        const auto view = args.value("view", "");
+        const bool typeDomain = args.contains("declaration") || kind == "member" || view == "members";
+        const bool bodyDomain = (args.contains("body") && kind != "source_file") || view == "definition" || view == "code";
+        const bool functionDomain = bodyDomain || args.contains("signature") || args.contains("new_name") || kind == "signature" || kind == "rename";
+        if (typeDomain)
+            matches.erase(std::remove_if(matches.begin(), matches.end(), [](const auto& symbol) {
+                return symbol.Kind != "class" && symbol.Kind != "struct";
+            }), matches.end());
+        else if (functionDomain)
+            matches.erase(std::remove_if(matches.begin(), matches.end(), [&](const auto& symbol) {
+                if (symbol.Kind != "function")
+                    return true;
+                return bodyDomain && symbol.Node.child("location").attribute("bodystart").as_uint() == 0;
+            }), matches.end());
         const auto path = args.value("path", "");
         if (!path.empty())
         {
