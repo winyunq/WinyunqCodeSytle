@@ -45,25 +45,21 @@ json Tool(std::string name, std::string description, std::initializer_list<const
 }
 
 const json Tools = json::array({
-    Tool("Read", "Search for a C++ symbol with query, or inspect a known symbol with name. "
-         "Searches are scoped to the active project root.",
+    Tool("Read", "Search for C++ symbols with query, or inspect a symbol/header with name (returns declaration and documentation by default; "
+         "use view=definition for compact source, view=members for type members, view=references for usages).",
          {"name", "query", "target", "path", "view"}),
-    Tool("Write", "Write the requested changes to source and return the applied diff. "
-         "Call it directly for requested changes. The tool checks write authorization during the call. "
-         "Diff entries use zero-based content indexes for removed and added C++ fragments. "
-         "For kind=comment, supply only the documentation fields you want to change. "
-         "Create a new C++ file under the authorized Source directory with kind=source_file, path and body. "
-         "Replace or append an #include directive with kind=include, path, old_code and body. "
-         "Change a field type with kind=field_type, path, old_code and body.",
+    Tool("Write", "Overwrite a semantic C++ target directly and return the applied diff. "
+         "Payload infers kind automatically: fields (documentation), body (function body), signature (function signature), "
+         "declaration (add member), new_name (rename). "
+         "Use kind=source_file (path, body) to create a file, kind=include (path, old_code, body) to update #include, "
+         "and kind=field_type (path, old_code, body) to change a field type.",
           {"kind", "name", "target", "path", "body", "declaration", "new_name", "part", "old_code"}),
-    Tool("Delete", "Omit action to delete a comment or an unreferenced symbol directly. "
-         "For a symbol batch, references between symbols in the batch do not block deletion. "
-         "Set action=preview to inspect a plan before applying it.",
-         {"action", "kind", "name", "target", "path", "old_code", "reason", "plan"}),
-    Tool("Configure", "Use action=select_project and project=PATH to select the project for subsequent calls. "
-         "Call with no arguments to generate the developer website for the selected project (action=generate_website, "
-         "audience=developer by default). Set publish=true to also commit the generated site to the project's "
-         "Documentation git branch (documentation.branch in the project configuration) and push it; only differences are committed.",
+    Tool("Delete", "Delete comments or island symbols directly. "
+         "If target symbols still have external references, they are staged and remaining_references are returned; "
+         "stage additional symbols to form an island, call action=commit (or push) once isolated, or action=reset to clear staged deletions.",
+         {"action", "kind", "name", "target", "path", "old_code"}),
+    Tool("Configure", "Use action=select_project and project=PATH to switch the active project, action=reindex to refresh the index, "
+         "or action=generate_website (default; audience=developer|user, publish=true to commit and push to the documentation branch).",
          {"action", "project", "audience", "publish"})
 });
 
@@ -72,37 +68,6 @@ std::string Identifier()
     std::random_device random;
     return std::to_string(random()) + "-" + std::to_string(random()) + "-" + std::to_string(random());
 }
-
-bool MatchesPath(std::string pattern, const std::string& value)
-{
-    std::replace(pattern.begin(), pattern.end(), '\\', '/');
-    std::string regex;
-    for (const char character : pattern)
-    {
-        if (character == '*')
-            regex += ".*";
-        else if (character == '?')
-            regex += '.';
-        else
-        {
-            if (std::string_view(R"(.^$|()[]{}+\)").find(character) != std::string_view::npos)
-                regex += '\\';
-            regex += character;
-        }
-    }
-#ifdef _WIN32
-    return std::regex_match(value, std::regex(regex, std::regex::icase));
-#else
-    return std::regex_match(value, std::regex(regex));
-#endif
-}
-
-struct PendingEdit
-{
-    std::string Id;
-    bool Approval;
-    std::vector<SourceEdit> Edits;
-};
 
 struct PendingDeletion
 {
@@ -114,20 +79,14 @@ struct PendingDeletion
 class WinyunqCodeSytleServer
 {
 public:
-    WinyunqCodeSytleServer(fs::path root, fs::path doxygen, fs::path profile, fs::path approvals)
-        : Project(std::make_unique<NativeProject>(std::move(root), std::move(doxygen))), ProfilePath(std::move(profile)),
-          ProfileBytes(ProfilePath.empty() ? "{}" : ReadBytes(ProfilePath)), Profile(json::parse(ProfileBytes)),
-          ApprovalDirectory(std::move(approvals))
+    WinyunqCodeSytleServer(fs::path root, fs::path doxygen)
+        : Project(std::make_unique<NativeProject>(std::move(root), std::move(doxygen)))
     {
-        if (!Profile.is_object())
-            throw std::runtime_error("The maintenance profile must be an object.");
         SetActiveProject(Project.get());
-        SetActiveProfile(&Profile);
     }
 
     ~WinyunqCodeSytleServer()
     {
-        SetActiveProfile(nullptr);
         SetActiveProject(nullptr);
     }
 
@@ -225,19 +184,6 @@ private:
         if (relative.rfind("Source/", 0) != 0 ||
             std::string_view("|.cpp|.cc|.cxx|.h|.hh|.hpp|.hxx|.inl|").find("|" + extension + "|") == std::string_view::npos)
             throw std::runtime_error("The target must be C++ source under Source.");
-        if (ProfilePath.empty())
-            return;
-        if (Profile.value("mode", "") != "maintain" || ReadBytes(ProfilePath) != ProfileBytes)
-            throw std::runtime_error("A current maintain profile is required.");
-        if (Profile.value("require_validation", false) ||
-            (Profile.contains("validation") && !Profile["validation"].empty()) ||
-            (Profile.contains("pinned_files") && !Profile["pinned_files"].empty()) ||
-            (Profile.contains("forbid_added_tokens") && !Profile["forbid_added_tokens"].empty()))
-            throw std::runtime_error("This profile requires checks unavailable in the native backend.");
-        for (const auto& pattern : Profile.value("code_paths", std::vector<std::string>{}))
-            if (MatchesPath(pattern, relative))
-                return;
-        throw std::runtime_error("The source path is outside the maintain profile.");
     }
 
     json Describe(const Symbol& symbol)
@@ -328,20 +274,13 @@ private:
             : args.contains("signature") ? "signature"
             : args.contains("declaration") ? "member"
             : args.contains("new_name") ? "rename"
-            : (!deleting && args.contains("path") && args.contains("old_code") && args.contains("body")) ? "source"
             : "code";
         const auto kind = args.value("kind", inferredKind);
         const auto id = Identifier();
         std::vector<SourceEdit> edits;
         std::vector<SourceEdit> withdraw;
         json review;
-        if (!deleting && kind == "source")
-        {
-            const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
-            Authorize(path);
-            edits.push_back(EditSource(path, args.at("old_code").get<std::string>(), args.at("body").get<std::string>()));
-        }
-        else if (!deleting && kind == "source_file")
+        if (!deleting && kind == "source_file")
         {
             if (args.size() != 3)
                 throw std::runtime_error("Provide only kind, path and body to create C++ source.");
@@ -556,7 +495,6 @@ private:
         const auto action = args.value("action", "");
         if (action == "reset")
         {
-            Pending.reset();
             PendingSymbols.reset();
             return {{"status", "reset"}};
         }
@@ -656,27 +594,12 @@ private:
             {
                 Project = std::move(selected);
                 SetActiveProject(Project.get());
-                Pending.reset();
                 PendingSymbols.reset();
             }
             return {{"status", "selected"}, {"project", Project->Root.generic_u8string()}};
         }
         if (action == "status")
-        {
-            json status = {{"backend", "cpp"},
-                           {"plan", Pending ? json(Pending->Id) : PendingSymbols ? json(PendingSymbols->Id) : json(nullptr)}};
-            if (ProfilePath.empty())
-                status["write_authorization"] = "checked_on_write";
-            else
-                status["mode"] = Profile.value("mode", "read_only");
-            return status;
-        }
-        if (action == "abort")
-        {
-            Pending.reset();
-            PendingSymbols.reset();
-            return {{"status", "aborted"}};
-        }
+            return {{"backend", "cpp"}, {"staged_deletions", PendingSymbols ? PendingSymbols->Symbols.size() : 0}};
         if (action == "reindex")
         {
             Project->Index();
@@ -688,12 +611,7 @@ private:
     }
 
     std::unique_ptr<NativeProject> Project;
-    fs::path ProfilePath;
-    std::string ProfileBytes;
-    json Profile;
-    fs::path ApprovalDirectory;
     std::string Version;
-    std::optional<PendingEdit> Pending;
     std::optional<PendingDeletion> PendingSymbols;
 };
 }
@@ -706,13 +624,12 @@ int main(int argc, char** argv)
         for (int i = 1; i < argc; i += 2)
         {
             const std::string option = argv[i];
-            if (i + 1 == argc || (option != "--project" && option != "--doxygen" &&
-                                 option != "--profile" && option != "--approval-dir"))
-                throw std::runtime_error("Usage: WinyunqCodeSytle [--project PATH] [--doxygen PATH] [--profile PATH]");
+            if (i + 1 == argc || (option != "--project" && option != "--doxygen"))
+                throw std::runtime_error("Usage: WinyunqCodeSytle [--project PATH] [--doxygen PATH]");
             options[option] = fs::u8path(argv[i + 1]);
         }
         const auto project = options.count("--project") ? options.at("--project") : fs::current_path();
-        WinyunqCodeSytleServer server(project, options["--doxygen"], options["--profile"], options["--approval-dir"]);
+        WinyunqCodeSytleServer server(project, options["--doxygen"]);
         std::string line;
         while (std::getline(std::cin, line))
         {
