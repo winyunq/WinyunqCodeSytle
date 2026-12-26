@@ -48,6 +48,12 @@ std::vector<Symbol> FindSymbols(std::string_view name, SymbolDomain domain)
             full.compare(full.size() - query.size(), query.size(), query) == 0 &&
             full.compare(full.size() - query.size() - 2, 2, "::") == 0;
     };
+    const auto paramCount = [](pugi::xml_node node) {
+        std::size_t count = 0;
+        for (auto p : node.children("param"))
+            (void)p, ++count;
+        return count;
+    };
     std::vector<Symbol> results;
     std::unordered_set<std::string> ids;
     for (auto compound : listing->child("doxygenindex").children("compound"))
@@ -99,7 +105,27 @@ std::vector<Symbol> FindSymbols(std::string_view name, SymbolDomain domain)
                     qualified = (kind == "file" ? "" : compoundName + "::") + local;
                 const auto signature = qualified + Text(node.child("argsstring"));
                 if ((name == id || name == local || matchesQualified(qualified, name) || matchesQualified(signature, name)) && ids.insert(id).second)
-                    results.push_back({id, qualified, std::string(memberKind), signature, document, node});
+                {
+                    const bool hasBody = node.child("location").attribute("bodystart").as_uint() != 0;
+                    const auto count = paramCount(node);
+                    bool merged = false;
+                    if (memberKind == "function")
+                    {
+                        for (auto& existing : results)
+                        {
+                            if (existing.Kind == "function" && existing.Name == qualified && paramCount(existing.Node) == count)
+                            {
+                                const bool existingHasBody = existing.Node.child("location").attribute("bodystart").as_uint() != 0;
+                                if (hasBody && !existingHasBody)
+                                    existing = {id, qualified, std::string(memberKind), signature, document, node};
+                                merged = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!merged)
+                        results.push_back({id, qualified, std::string(memberKind), signature, document, node});
+                }
             }
     }
     return results;

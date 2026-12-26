@@ -33,10 +33,10 @@ json Tool(std::string name, std::string description, std::initializer_list<const
         properties["header"] = {{"type", "string"}, {"description", "Header name to #include into the active file (or path)."}};
         properties["fields"] = {{"type", "object"}, {"description", "Doxygen fields to add or update."}};
         properties["signature"] = {{"type", "object"}, {"description", "New name and/or parameter declarations."}};
-        description = "Overwrite a semantic C++ target directly and return the applied diff. "
+        description = "Overwrite a semantic C++ target directly. "
             "Payload infers kind automatically: fields (documentation), body (function body), signature (function signature), "
             "declaration (add member), new_name (rename), header (insert #include into active file). "
-            "Use kind=source_file (path, body) to create a file.";
+            "Use kind=source_file (path, body) to create a file. Silent on success; errors only on failure.";
     }
     if (name == "Delete")
     {
@@ -462,39 +462,17 @@ private:
         }
         if (!edits.empty())
             ActiveFile = edits.front().Path;
-        if (deleting && kind == "comment" && !args.contains("action"))
-            return CommitEdits(edits, id);
-        auto content = json::array();
-        auto diff = json::array();
         bool changed = false;
         for (const auto& edit : edits)
         {
             Authorize(edit.Path);
-            if (edit.Before == edit.After)
-                continue;
-            changed = true;
-            for (auto& change : SourceChanges(edit))
-            {
-                auto blocks = json::object();
-                if (!change.Removed.empty())
-                {
-                    blocks["removed"] = content.size();
-                    content.push_back({{"type", "text"}, {"text", std::move(change.Removed)}});
-                }
-                if (!change.Added.empty())
-                {
-                    blocks["added"] = content.size();
-                    content.push_back({{"type", "text"}, {"text", std::move(change.Added)}});
-                }
-                diff.push_back(std::move(blocks));
-            }
+            if (edit.Before != edit.After)
+                changed = true;
         }
         if (!changed)
             return {{"status", "unchanged"}};
-        json result = CommitEdits(edits, id);
-        result["content"] = std::move(content);
-        result["diff"] = std::move(diff);
-        return result;
+        CommitEdits(edits, id);
+        return {{"status", "applied"}};
     }
 
     json CommitEdits(const std::vector<SourceEdit>& edits, const std::string& plan)
