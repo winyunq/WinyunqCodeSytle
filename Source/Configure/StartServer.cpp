@@ -9,7 +9,6 @@
 #include <memory>
 #include <optional>
 #include <random>
-#include <regex>
 #include <stdexcept>
 
 using nlohmann::json;
@@ -30,11 +29,18 @@ json Tool(std::string name, std::string description, std::initializer_list<const
             "Alias for name. Use a qualified C++ name when the same short name identifies multiple symbols.";
     if (name == "Write")
     {
+        properties.erase("old_code");
+        properties["header"] = {{"type", "string"}, {"description", "Header to insert as #include (e.g. <vector> or Foo.h)."}};
         properties["fields"] = {{"type", "object"}, {"description", "Doxygen fields to add or update."}};
         properties["signature"] = {{"type", "object"}, {"description", "New name and/or parameter declarations."}};
+        description = "Overwrite a semantic C++ target directly and return the applied diff. "
+            "Payload infers kind automatically: fields (documentation), body (function body), signature (function signature), "
+            "declaration (add member), new_name (rename), header (insert #include into path). "
+            "Use kind=source_file (path, body) to create a file.";
     }
     if (name == "Delete")
     {
+        properties["header"] = {{"type", "string"}, {"description", "Header to remove from #include directives in path."}};
         properties["fields"] = {{"type", "object"}, {"description", "Parameter annotations to remove."}};
         properties["targets"] = {{"type", "array"}, {"items", {{"type", "object"},
             {"properties", {{"name", {{"type", "string"}}}, {"path", {{"type", "string"}}},
@@ -270,7 +276,8 @@ private:
     json Edit(const json& args, bool deleting)
     {
         const bool parameterComments = deleting && args.contains("fields");
-        const std::string inferredKind = args.contains("fields") ? "comment"
+        const std::string inferredKind = args.contains("header") ? "include"
+            : args.contains("fields") ? "comment"
             : args.contains("signature") ? "signature"
             : args.contains("declaration") ? "member"
             : args.contains("new_name") ? "rename"
@@ -282,50 +289,59 @@ private:
         json review;
         if (!deleting && kind == "source_file")
         {
-            if (args.size() != 3)
-                throw std::runtime_error("Provide only kind, path and body to create C++ source.");
             const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
             auto body = args.at("body").get<std::string>();
-            if (body.find_first_not_of(" \t\r\n") == std::string::npos)
-                throw std::runtime_error("Provide the new C++ source content.");
             edits.push_back({path, {}, std::move(body), true});
         }
-        else if (!deleting && kind == "include")
+        else if (kind == "include")
         {
-            if (args.size() != 4)
-                throw std::runtime_error("Provide only kind, path, old_code and body to replace an include.");
             const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
             Authorize(path);
-            const auto before = args.at("old_code").get<std::string>();
-            const auto after = args.at("body").get<std::string>();
-            static const std::regex directive(R"include([ \t]*#[ \t]*include[ \t]+(?:"[^"\r\n]+"|<[^>\r\n]+>)[ \t]*)include");
-            const auto lineBreak = after.find('\n');
-            const bool appendsInclude = lineBreak == before.size() && after.compare(0, lineBreak, before) == 0
-                && std::regex_match(after.substr(lineBreak + 1), directive);
-            if (!std::regex_match(before, directive) || (!std::regex_match(after, directive) && !appendsInclude))
-                throw std::runtime_error("Provide a replacement include or append one include to the existing directive.");
-            edits.push_back(EditSource(path, before, after));
-        }
-        else if (!deleting && kind == "field_type")
-        {
-            if (args.size() != 4)
-                throw std::runtime_error("Provide only kind, path, old_code and body to change a field type.");
-            const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
-            Authorize(path);
-            const auto before = args.at("old_code").get<std::string>();
-            const auto after = args.at("body").get<std::string>();
-            static const std::regex field(R"([ \t]*[A-Za-z_][A-Za-z0-9_:]*[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*;[ \t]*)");
-            std::smatch oldMatch, newMatch;
-            if (!std::regex_match(before, oldMatch, field) || !std::regex_match(after, newMatch, field)
-                || oldMatch[1].str() != newMatch[1].str())
-                throw std::runtime_error("Provide one field declaration with the same name before and after.");
-            auto edit = EditSource(path, before, after);
-            const auto offset = edit.Before.find(before);
-            const auto end = offset + before.size();
-            if ((offset != 0 && edit.Before[offset - 1] != '\n') ||
-                (end < edit.Before.size() && edit.Before[end] != '\n' && edit.Before[end] != '\r'))
-                throw std::runtime_error("The field declaration must match a complete source line.");
-            edits.push_back(std::move(edit));
+            const auto header = args.at("header").get<std::string>();
+            const auto directive = (header.front() == '<' || header.front() == '"')
+                ? ("#include " + header) : ("#include \"" + header + "\"");
+            const auto before = ReadBytes(path);
+            std::vector<std::string> lines;
+            std::size_t pos = 0;
+            while (pos < before.size())
+            {
+                const auto nl = before.find('\n', pos);
+                if (nl == std::string::npos)
+                {
+                    lines.push_back(before.substr(pos));
+                    break;
+                }
+                lines.push_back(before.substr(pos, nl - pos + 1));
+                pos = nl + 1;
+            }
+            const auto trimLine = [](std::string_view line) {
+                while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) line.remove_prefix(1);
+                while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ' || line.back() == '\t')) line.remove_suffix(1);
+                return line;
+            };
+            if (deleting)
+            {
+                lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const std::string& line) {
+                    return trimLine(line) == directive;
+                }), lines.end());
+            }
+            else if (std::none_of(lines.begin(), lines.end(), [&](const std::string& line) {
+                return trimLine(line) == directive;
+            }))
+            {
+                std::size_t insertAt = 0;
+                for (std::size_t i = 0; i < lines.size(); ++i)
+                {
+                    const auto trimmed = trimLine(lines[i]);
+                    if (trimmed.rfind("#include", 0) == 0 || trimmed == "#pragma once")
+                        insertAt = i + 1;
+                }
+                lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(insertAt), directive + "\n");
+            }
+            std::string after;
+            for (const auto& line : lines)
+                after += line;
+            edits.push_back({path, before, std::move(after)});
         }
         else if (deleting && kind == "code")
         {
@@ -375,13 +391,13 @@ private:
                     edits.push_back(RemoveParameterComments(location, symbol, parameters));
                 }
                 else
-            edits.push_back(deleting ? DeleteDocumentation(symbol) :
+                    edits.push_back(deleting ? DeleteDocumentation(symbol) :
                         EditDocumentation(location, symbol, args.at("fields")));
             }
             else if (!deleting && kind == "code")
-            edits.push_back(EditFunctionBody(symbol, args.at("body").get<std::string>()));
+                edits.push_back(EditFunctionBody(symbol, args.at("body").get<std::string>()));
             else if (!deleting && kind == "member")
-            edits.push_back(AddMember(symbol, args.at("declaration").get<std::string>()));
+                edits.push_back(AddMember(symbol, args.at("declaration").get<std::string>()));
             else if (!deleting && (kind == "signature" || kind == "rename"))
             {
                 const auto change = kind == "rename" ? json{{"name", args.at("new_name")}} : args.at("signature");
@@ -400,7 +416,7 @@ private:
                 }
             }
             else
-                throw std::runtime_error("Expected comment, code, signature, member, or rename.");
+                throw std::runtime_error("Expected comment, code, signature, member, rename, or include.");
         }
         if (deleting && kind == "comment" && !args.contains("action"))
             return CommitEdits(edits, id);

@@ -38,6 +38,13 @@ std::vector<Symbol> FindSymbols(std::string_view name)
     const auto& index = ActiveIndex();
     const auto listing = Load(index / "index.xml");
     const auto shortName = ShortName(name.substr(0, name.find('(')));
+    const auto matchesQualified = [](std::string_view full, std::string_view query) {
+        if (full == query)
+            return true;
+        return full.size() > query.size() + 2 &&
+            full.compare(full.size() - query.size(), query.size(), query) == 0 &&
+            full.compare(full.size() - query.size() - 2, 2, "::") == 0;
+    };
     std::vector<Symbol> results;
     std::unordered_set<std::string> ids;
     for (auto compound : listing->child("doxygenindex").children("compound"))
@@ -53,7 +60,7 @@ std::vector<Symbol> FindSymbols(std::string_view name)
             continue;
         const auto document = Load(index / (ref + ".xml"));
         const auto definition = document->child("doxygen").child("compounddef");
-        if (matchCompound && (name == ref || name == compoundName || name == shortName) && ids.insert(ref).second)
+        if (matchCompound && (name == ref || matchesQualified(compoundName, name) || name == shortName) && ids.insert(ref).second)
             results.push_back({ref, compoundName, std::string(kind), compoundName, document, definition});
         if (!matchMember)
             continue;
@@ -68,7 +75,7 @@ std::vector<Symbol> FindSymbols(std::string_view name)
                 if (qualified.empty())
                     qualified = (kind == "file" ? "" : compoundName + "::") + local;
                 const auto signature = qualified + Text(node.child("argsstring"));
-                if ((name == id || name == local || name == qualified || name == signature) && ids.insert(id).second)
+                if ((name == id || name == local || matchesQualified(qualified, name) || matchesQualified(signature, name)) && ids.insert(id).second)
                     results.push_back({id, qualified, node.attribute("kind").value(), signature, document, node});
             }
     }
