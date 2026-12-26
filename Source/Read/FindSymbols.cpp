@@ -77,12 +77,7 @@ std::vector<Symbol> FindSymbols(std::string_view name)
 
 Symbol SelectSymbol(std::string_view name)
 {
-    auto symbols = FindSymbols(name);
-    if (symbols.empty())
-        throw std::runtime_error("C++ symbol not found: " + std::string(name));
-    if (symbols.size() != 1)
-        throw std::runtime_error("Ambiguous C++ symbol. Select a qualified signature or index ID.");
-    return std::move(symbols.front());
+    return FindSymbols(name).front();
 }
 
 std::optional<Symbol> FindFileSymbol(std::string_view target)

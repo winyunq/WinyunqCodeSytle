@@ -469,8 +469,6 @@ fs::path CurrentIndex;
 
 NativeProject& ActiveProject()
 {
-    if (!CurrentProject)
-        throw std::runtime_error("No active project is configured.");
     return *CurrentProject;
 }
 

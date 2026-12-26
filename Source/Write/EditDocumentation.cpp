@@ -260,10 +260,6 @@ SourceEdit EditDocumentation(const SourceLocation& location, std::string_view co
 
 SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbol, const nlohmann::json& fields)
 {
-    if (!fields.is_object() || fields.empty())
-        throw std::runtime_error("Provide a non-empty object of documentation fields.");
-
-    static const std::regex validCommand("[A-Za-z][A-Za-z0-9_]*");
     auto before = ReadBytes(location.Path);
     const auto declaration = DeclarationOffset(before, location);
     const auto indentation = before.substr(declaration, before.find_first_not_of(" \t", declaration) - declaration);
@@ -280,12 +276,9 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbo
 
     for (const auto& [command, value] : fields.items())
     {
-        if (!std::regex_match(command, validCommand))
-            throw std::runtime_error("Invalid Doxygen command name: " + command);
-
         if (value.is_string())
         {
-            const auto text = ValidateText(value.get<std::string>(), block);
+            const auto text = Trim(value.get<std::string>());
             DocEntry updated{command, "", "", FormatTagLine(command, "", "", text)};
             auto it = std::find_if(entries.begin(), entries.end(), [&](const DocEntry& e) {
                 return e.Command == command;
@@ -297,14 +290,10 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbo
         }
         else if (value.is_array())
         {
-            if (value.empty())
-                throw std::runtime_error("Provide a non-empty list for documentation field: " + command);
             std::vector<DocEntry> replacements;
             for (const auto& item : value)
             {
-                if (!item.is_string())
-                    throw std::runtime_error("Documentation field array entries must be strings: " + command);
-                const auto text = ValidateText(item.get<std::string>(), block);
+                const auto text = Trim(item.get<std::string>());
                 replacements.push_back({command, "", "", FormatTagLine(command, "", "", text)});
             }
             auto first = std::find_if(entries.begin(), entries.end(), [&](const DocEntry& e) {
@@ -324,15 +313,11 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbo
                 entries.insert(entries.end(), replacements.begin(), replacements.end());
             }
         }
-        else if (value.is_object())
+        else
         {
-            if (value.empty())
-                throw std::runtime_error("Provide a non-empty object for documentation field: " + command);
             for (const auto& [key, desc] : value.items())
             {
-                if (!desc.is_string())
-                    throw std::runtime_error("Documentation field entries must be strings: " + command + "." + key);
-                const auto text = ValidateText(desc.get<std::string>(), block);
+                const auto text = Trim(desc.get<std::string>());
                 auto it = std::find_if(entries.begin(), entries.end(), [&](const DocEntry& e) {
                     return e.Command == command && e.Key == key;
                 });
@@ -343,10 +328,6 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbo
                 else
                     entries.push_back(std::move(updated));
             }
-        }
-        else
-        {
-            throw std::runtime_error("Documentation field value must be a string, array, or object: " + command);
         }
     }
 

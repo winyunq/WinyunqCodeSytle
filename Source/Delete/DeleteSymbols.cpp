@@ -193,16 +193,14 @@ std::string DeleteSymbols(std::string_view targetsJson)
     SetActiveIndex(ActiveProject().Index());
     std::vector<std::string> names;
     const auto trimmed = std::string(targetsJson);
-    if (!trimmed.empty() && (trimmed.front() == '[' || trimmed.front() == '"'))
+    if (trimmed.front() == '[' || trimmed.front() == '"')
     {
         const auto parsed = nlohmann::json::parse(trimmed);
         if (parsed.is_array())
             for (const auto& item : parsed)
                 names.push_back(item.get<std::string>());
-        else if (parsed.is_string())
-            names.push_back(parsed.get<std::string>());
         else
-            throw std::runtime_error("Provide a symbol string or JSON array of symbol strings.");
+            names.push_back(parsed.get<std::string>());
     }
     else
     {

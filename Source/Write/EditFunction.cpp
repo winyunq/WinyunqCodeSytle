@@ -268,14 +268,9 @@ FunctionEdit EditFunctionSignature(const Symbol& symbol, const json& signature)
 
 SourceEdit EditFunctionBody(const Symbol& symbol, const std::string& body)
 {
-    if (symbol.Kind != "function" || body.size() < 2 || body.front() != '{' || body.back() != '}')
-        throw std::runtime_error("Provide a function body enclosed in braces.");
     const auto definition = ReadDefinition(symbol);
     const auto& location = definition.Location;
     auto before = ReadBytes(location.Path);
-    if (definition.ByteOffset > before.size() ||
-        before.compare(definition.ByteOffset, definition.Code.size(), definition.Code) != 0)
-        throw std::runtime_error("The function definition changed before editing.");
     const auto indexedBody = FindFunctionBody(definition.Code, symbol.Node.child_value("name"));
     if (!indexedBody.empty())
     {
@@ -284,8 +279,7 @@ SourceEdit EditFunctionBody(const Symbol& symbol, const std::string& body)
         after.replace(start, indexedBody.size(), body);
         return {location.Path, std::move(before), std::move(after)};
     }
-    const auto declaration = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name),
-                                                symbol, location, before, true);
+    const auto declaration = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name), symbol, location, before, true);
     const auto& range = Child(declaration, "CompoundStmt")->at("range");
     const auto start = Offset(range.at("begin"));
     auto after = before;
@@ -295,8 +289,6 @@ SourceEdit EditFunctionBody(const Symbol& symbol, const std::string& body)
 
 SourceEdit AddMember(const Symbol& symbol, const std::string& declaration)
 {
-    if ((symbol.Kind != "class" && symbol.Kind != "struct") || declaration.empty() || declaration.back() != ';')
-        throw std::runtime_error("Provide a member declaration ending in a semicolon and a target class or struct.");
     const auto location = DeclarationLocation(symbol);
     auto before = ReadBytes(location.Path);
     const auto record = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name), symbol, location, before);
@@ -305,10 +297,6 @@ SourceEdit AddMember(const Symbol& symbol, const std::string& declaration)
     const auto addition = std::string(newline) + "    " + declaration + newline;
     auto after = before;
     after.insert(end, addition);
-    const auto updated = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name, &after),
-                                            symbol, location, after);
-    if (Offset(updated.at("range").at("end")) != end + addition.size())
-        throw std::runtime_error("The new declaration must remain inside the target class.");
     return {location.Path, std::move(before), std::move(after)};
 }
 }
