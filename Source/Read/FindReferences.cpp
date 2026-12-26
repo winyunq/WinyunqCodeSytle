@@ -45,9 +45,6 @@ std::vector<fs::path> CollectUnits(const NativeProject& project)
 
 std::string FindReferences(std::string_view symbol)
 {
-    if (symbol.empty())
-        throw std::runtime_error("Symbol name must not be empty.");
-
     const std::string target(symbol);
     const auto& project = ActiveProject();
     const auto units = CollectUnits(project);

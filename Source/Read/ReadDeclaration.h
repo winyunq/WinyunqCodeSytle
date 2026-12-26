@@ -11,13 +11,17 @@
 namespace WinyunqCodeSytle
 {
 /**
- * @brief 读取指定 C++ 符号的声明签名及所在位置。
- * @details 在不读取整份文件的前提下返回目标符号的精简声明与声明位置。
- * @param symbol 目标符号名、限定名、签名或索引标识，需唯一匹配；未找到或存在歧义时抛出异常。
- * @pre 调用前需先选定激活项目。
- * @return JSON 字符串，包含符号名、相对路径、行号与声明文本。
+ * @brief 无条件提取指定 C++ 符号的声明签名与声明位置。
+ * @details 直接读取目标符号的精简声明文本、相对路径与 1-based 行号，不加载整份文件。
+ * @param symbol 目标符号名、限定名、签名或索引标识。
+ * @post 返回该符号的精简声明文本与定位信息；不修改任何文件。
+ * @pre 已通过 SelectProject 选定有效的激活项目。
+ * @pre symbol 非空且在当前项目索引中唯一匹配一个符号（存在重载时必须传入限定名、签名或索引标识）。
+ * @pre 目标符号在索引中具备有效源码位置。
+ * @return JSON 字符串，包含 symbol、path、line 与 declaration。
  * @see FindSymbols
  * @see ReadDefinition
+ * @warning 零模糊猜测与歧义兜底；目标不存在或匹配多个重载时直接中断，后果由调用方自行承担。
 **/
 std::string ReadDeclaration(std::string_view symbol);
 }

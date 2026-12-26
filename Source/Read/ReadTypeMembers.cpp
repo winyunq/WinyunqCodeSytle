@@ -7,8 +7,6 @@ namespace WinyunqCodeSytle::Internal
 {
 std::vector<TypeMember> ReadTypeMembers(const Symbol& symbol)
 {
-    if (symbol.Kind != "class" && symbol.Kind != "struct" && symbol.Kind != "union")
-        throw std::runtime_error("Expected a C++ class, structure or union.");
     std::vector<TypeMember> result;
     for (auto base : symbol.Node.children("basecompoundref"))
         result.push_back({base.child_value(), "base", base.attribute("prot").value()});

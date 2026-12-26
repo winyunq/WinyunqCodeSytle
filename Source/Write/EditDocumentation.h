@@ -11,14 +11,20 @@
 namespace WinyunqCodeSytle
 {
 /**
- * @brief 以结构化 JSON 原地更新指定 C++ 符号或头文件的注释并落盘。
- * @details 仅修改文档注释而不触碰可执行代码；输入对象中的键直接映射为对应文档标签，支持字符串、数组与键值对象。
- * @param fieldsJson 非空 JSON 对象，描述需要新增或更新的文档字段。
- * @param symbol 目标符号名、限定名、签名、索引标识或头文件相对路径，需唯一匹配。
- * @pre 调用前需先选定激活项目。
- * @return JSON 字符串，包含应用状态、变更文件列表与差异片段。
+ * @brief 以结构化 JSON 原地新增或更新指定 C++ 符号或头文件的注释并落盘。
+ * @details 仅改写文档注释块，绝不触碰任何可执行代码；每个键直接映射为对应 @<key> 标签，仅负责增改不负责删除。
+ * @param fieldsJson 描述待写入文档字段的非空 JSON 对象字符串。
+ * @param symbol 目标符号名、限定名、签名、索引标识或头文件相对路径。
+ * @post 目标注释块按原注释风格（新建时默认块注释）原地更新并落盘；未提及的既有标签保持不变。
+ * @pre 已通过 SelectProject 选定有效的激活项目。
+ * @pre symbol 非空且唯一匹配当前项目中的一个符号或位于 Source/ 下的头文件。
+ * @pre fieldsJson 为语法合法的非空 JSON 对象，每个键均为合法 Doxygen 标签名（字母开头，仅含字母数字下划线）。
+ * @pre 每个字段值为非空字符串、非空字符串数组或非空字符串值对象，且不包含空字符、行尾反斜杠或块注释闭合符。
+ * @pre 目标声明或文件顶部在磁盘上可写。
+ * @return JSON 字符串，包含 status、files 与 diff。
  * @see ReadDocumentation
  * @see DeleteDocumentation
+ * @warning 零隐式删改与内容修复；违背任一前置条件将直接失败或写入不符合预期的注释，删除标签请显式调用 DeleteDocumentation，后果由调用方自行承担。
 **/
 std::string EditDocumentation(std::string_view symbol, std::string_view fieldsJson);
 }

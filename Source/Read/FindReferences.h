@@ -11,12 +11,16 @@
 namespace WinyunqCodeSytle
 {
 /**
- * @brief 检查当前激活项目中指定 C++ 符号是否被使用，并返回全部引用位置。
- * @details 用于删除或重构符号前评估影响范围；结果排除符号自身的声明与定义。
- * @param symbol 目标符号的短名或限定名；为空时抛出异常。
- * @pre 调用前需先选定激活项目。
- * @return JSON 字符串，包含符号名、是否被使用以及按文件与行列排序去重后的引用位置列表。
+ * @brief 检索当前激活项目中指定 C++ 符号的全部语义引用位置。
+ * @details 用于删除或重构符号前评估影响面；结果排除符号自身的声明与定义并按文件、行、列排序去重。
+ * @param symbol 目标符号的短名或限定名。
+ * @post 返回按 (file, line, column) 排序去重后的全部语义引用点；不修改任何源文件。
+ * @pre 已通过 SelectProject 选定有效的激活项目。
+ * @pre symbol 非空且为合法 C++ 符号短名或限定名。
+ * @pre 项目编译单元可被当前环境的 Clang 工具链与 clang-query 正常解析。
+ * @return JSON 字符串，包含 symbol、used 布尔标记与 references 位置数组。
  * @see FindSymbols
+ * @warning 零运行期防御校验；传空符号名或工具链缺失将直接导致查询失败或返回失真结果，后果由调用方自行承担。
 **/
 std::string FindReferences(std::string_view symbol);
 }

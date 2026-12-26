@@ -1449,7 +1449,6 @@ namespace WinyunqCodeSytle
 {
 std::string GenerateWebsite(std::string_view audience, bool publish)
 {
-    return Internal::GenerateWebsiteJson(audience.empty() ? std::string("developer") : std::string(audience),
-                                         publish).dump();
+    return Internal::GenerateWebsiteJson(std::string(audience), publish).dump();
 }
 }
