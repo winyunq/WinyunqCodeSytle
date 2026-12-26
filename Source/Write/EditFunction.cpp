@@ -289,15 +289,13 @@ SourceEdit EditFunctionBody(const Symbol& symbol, const std::string& body)
 
 SourceEdit AddMember(const Symbol& symbol, const std::string& declaration)
 {
-    const auto location = DeclarationLocation(symbol);
-    auto before = ReadBytes(location.Path);
-    const auto record = FindCppDeclaration(ReadCppDeclarations(location.Path, symbol.Name), symbol, location, before);
-    const auto end = Offset(record.at("range").at("end"));
+    const auto definition = ReadDefinition(symbol);
+    auto before = ReadBytes(definition.Location.Path);
+    const auto end = definition.ByteOffset + definition.Code.rfind('}');
     const auto newline = before.find("\r\n") == std::string::npos ? "\n" : "\r\n";
-    const auto addition = std::string(newline) + "    " + declaration + newline;
     auto after = before;
-    after.insert(end, addition);
-    return {location.Path, std::move(before), std::move(after)};
+    after.insert(end, "    " + declaration + newline);
+    return {definition.Location.Path, std::move(before), std::move(after)};
 }
 }
 

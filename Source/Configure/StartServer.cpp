@@ -30,12 +30,12 @@ json Tool(std::string name, std::string description, std::initializer_list<const
     if (name == "Write")
     {
         properties.erase("old_code");
-        properties["header"] = {{"type", "string"}, {"description", "Header name to #include into path (e.g. FindSymbols, Foo.h, or <vector>)."}};
+        properties["header"] = {{"type", "string"}, {"description", "Header name to #include into the active file (or path)."}};
         properties["fields"] = {{"type", "object"}, {"description", "Doxygen fields to add or update."}};
         properties["signature"] = {{"type", "object"}, {"description", "New name and/or parameter declarations."}};
         description = "Overwrite a semantic C++ target directly and return the applied diff. "
             "Payload infers kind automatically: fields (documentation), body (function body), signature (function signature), "
-            "declaration (add member), new_name (rename), header (insert #include into path). "
+            "declaration (add member), new_name (rename), header (insert #include into active file). "
             "Use kind=source_file (path, body) to create a file.";
     }
     if (name == "Delete")
@@ -44,6 +44,10 @@ json Tool(std::string name, std::string description, std::initializer_list<const
         properties["targets"] = {{"type", "array"}, {"items", {{"type", "object"},
             {"properties", {{"name", {{"type", "string"}}}, {"path", {{"type", "string"}}},
                             {"target", properties.at("target")}}}, {"additionalProperties", false}}}};
+    }
+    if (name == "Configure")
+    {
+        properties["path"] = {{"type", "string"}, {"description", "Project-relative file path for select_file."}};
     }
     return {{"name", std::move(name)}, {"description", std::move(description)},
             {"inputSchema", {{"type", "object"}, {"properties", properties}, {"additionalProperties", false}}}};
@@ -214,9 +218,19 @@ private:
         if (!path.empty())
         {
             const auto requested = Project->Resolve(fs::u8path(path));
+            ActiveFile = requested;
             matches.erase(std::remove_if(matches.begin(), matches.end(), [&](const auto& symbol) {
                 return DeclarationLocation(symbol).Path != requested;
             }), matches.end());
+        }
+        else if (matches.size() > 1 && ActiveFile)
+        {
+            std::vector<Symbol> local;
+            for (auto& symbol : matches)
+                if (DeclarationLocation(symbol).Path == *ActiveFile)
+                    local.push_back(symbol);
+            if (!local.empty())
+                matches = std::move(local);
         }
         return matches;
     }
@@ -246,7 +260,12 @@ private:
             return {{"status", "ambiguous"}, {"candidates", Candidates(matches)}};
         const auto& symbol = matches.front();
         if (view == "definition" || view == "code")
-            return {{"content", TextContent(CompactSource(ReadDefinition(symbol).Code))}};
+        {
+            const auto def = ReadDefinition(symbol);
+            ActiveFile = def.Location.Path;
+            return {{"content", TextContent(CompactSource(def.Code))}};
+        }
+        ActiveFile = DeclarationLocation(symbol).Path;
         if (view == "declaration")
             return {{"content", TextContent(CompactSource(ReadDeclaration(symbol)))}};
         if (view == "overview")
@@ -283,18 +302,27 @@ private:
             : "code";
         const auto kind = args.value("kind", inferredKind);
         const auto id = Identifier();
+        const auto resolveTargetFile = [&]() -> fs::path {
+            const auto explicitPath = args.value("path", "");
+            if (!explicitPath.empty())
+            {
+                ActiveFile = Project->Resolve(fs::u8path(explicitPath));
+                return *ActiveFile;
+            }
+            return *ActiveFile;
+        };
         std::vector<SourceEdit> edits;
         std::vector<SourceEdit> withdraw;
         json review;
         if (!deleting && kind == "source_file")
         {
-            const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
+            const auto path = resolveTargetFile();
             auto body = args.at("body").get<std::string>();
             edits.push_back({path, {}, std::move(body), true});
         }
         else if (!deleting && kind == "include")
         {
-            const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
+            const auto path = resolveTargetFile();
             Authorize(path);
             auto header = args.at("header").get<std::string>();
             std::string directive;
@@ -353,7 +381,7 @@ private:
         }
         else if (deleting && kind == "code")
         {
-            const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
+            const auto path = resolveTargetFile();
             Authorize(path);
             edits.push_back(DeleteCodeFragment(path, args.at("old_code").get<std::string>()));
         }
@@ -426,6 +454,8 @@ private:
             else
                 throw std::runtime_error("Expected comment, code, signature, member, rename, or include.");
         }
+        if (!edits.empty())
+            ActiveFile = edits.front().Path;
         if (deleting && kind == "comment" && !args.contains("action"))
             return CommitEdits(edits, id);
         auto content = json::array();
@@ -607,7 +637,7 @@ private:
             return DeleteSymbols(args);
         if (name == "Write" || name == "Delete")
             return Edit(args, name == "Delete");
-        const auto action = args.value("action", args.contains("project") ? "select_project" : "generate_website");
+        const auto action = args.value("action", args.contains("project") ? "select_project" : args.contains("path") ? "select_file" : "generate_website");
         if (action == "select_project")
         {
             const auto project = args.value("project", "");
@@ -619,11 +649,18 @@ private:
                 Project = std::move(selected);
                 SetActiveProject(Project.get());
                 PendingSymbols.reset();
+                ActiveFile.reset();
             }
             return {{"status", "selected"}, {"project", Project->Root.generic_u8string()}};
         }
+        if (action == "select_file")
+        {
+            ActiveFile = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
+            return {{"status", "selected"}, {"file", RelativePath(*ActiveFile)}};
+        }
         if (action == "status")
-            return {{"backend", "cpp"}, {"staged_deletions", PendingSymbols ? PendingSymbols->Symbols.size() : 0}};
+            return {{"backend", "cpp"}, {"staged_deletions", PendingSymbols ? PendingSymbols->Symbols.size() : 0},
+                    {"active_file", ActiveFile ? RelativePath(*ActiveFile) : ""}};
         if (action == "reindex")
         {
             Project->Index();
@@ -637,6 +674,7 @@ private:
     std::unique_ptr<NativeProject> Project;
     std::string Version;
     std::optional<PendingDeletion> PendingSymbols;
+    std::optional<fs::path> ActiveFile;
 };
 }
 
