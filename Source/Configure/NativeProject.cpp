@@ -3,6 +3,7 @@
 #include <fstream>
 #include <cstdlib>
 #include <json.hpp>
+#include <pugixml.hpp>
 #include <random>
 #include <regex>
 #include <set>
@@ -272,9 +273,259 @@ fs::path NativeProject::Resolve(const fs::path& path) const
 
 fs::path NativeProject::Index()
 {
-    const auto output = WorkDirectory / "index";
-    RunDoxygen(output, false);
-    return output / "xml";
+    const auto cacheDir = Root / "Saved/Documentation/.mcp-cache/index";
+    const auto xmlDir = cacheDir / "xml";
+    const auto indexXml = xmlDir / "index.xml";
+    const auto manifestPath = cacheDir / "manifest.json";
+
+    nlohmann::json currentFiles = nlohmann::json::object();
+    for (const auto& entry : fs::recursive_directory_iterator(Root / "Source"))
+    {
+        if (!entry.is_regular_file())
+            continue;
+        const auto ext = entry.path().extension().string();
+        if (std::string_view("|.h|.hpp|.hh|.hxx|.cpp|.cc|.cxx|.inl|").find("|" + ext + "|") == std::string_view::npos)
+            continue;
+        const auto rel = entry.path().lexically_relative(Root).generic_u8string();
+        currentFiles[rel] = {
+            {"size", static_cast<std::uint64_t>(entry.file_size())},
+            {"mtime", static_cast<std::int64_t>(entry.last_write_time().time_since_epoch().count())}
+        };
+    }
+
+    nlohmann::json previousFiles = nlohmann::json::object();
+    if (fs::is_regular_file(manifestPath))
+        previousFiles = nlohmann::json::parse(ReadBytes(manifestPath)).value("files", nlohmann::json::object());
+
+    std::set<fs::path> changedSet;
+    std::set<fs::path> touchedCanonical;
+    for (const auto& [rel, meta] : currentFiles.items())
+    {
+        if (!previousFiles.contains(rel) || previousFiles[rel] != meta)
+        {
+            const auto full = Resolve(fs::u8path(rel));
+            changedSet.insert(full);
+            touchedCanonical.insert(full);
+        }
+    }
+    bool hasRemoved = false;
+    for (const auto& [rel, meta] : previousFiles.items())
+    {
+        if (!currentFiles.contains(rel))
+        {
+            hasRemoved = true;
+            std::error_code ec;
+            touchedCanonical.insert(fs::weakly_canonical(Root / fs::u8path(rel), ec));
+        }
+    }
+
+    if (changedSet.empty() && !hasRemoved && fs::is_regular_file(indexXml))
+        return xmlDir;
+
+    auto saveManifest = [&]() {
+        fs::create_directories(cacheDir);
+        std::ofstream out(manifestPath, std::ios::binary | std::ios::trunc);
+        out << nlohmann::json{{"files", currentFiles}}.dump();
+    };
+
+    if (!fs::is_regular_file(indexXml))
+    {
+        fs::remove_all(cacheDir);
+        RunDoxygen(cacheDir, false);
+        saveManifest();
+        return xmlDir;
+    }
+
+    std::set<std::string> touchedStems;
+    for (const auto& p : touchedCanonical)
+        touchedStems.insert(p.stem().u8string());
+    for (const auto& [rel, meta] : currentFiles.items())
+    {
+        const auto p = fs::u8path(rel);
+        if (touchedStems.count(p.stem().u8string()))
+        {
+            const auto full = Resolve(p);
+            changedSet.insert(full);
+            touchedCanonical.insert(full);
+        }
+    }
+
+    auto canonicalLoc = [&](const char* raw) -> fs::path {
+        std::error_code ec;
+        return fs::weakly_canonical(fs::u8path(raw).is_absolute() ? fs::u8path(raw) : Root / fs::u8path(raw), ec);
+    };
+    auto isTouchedLocation = [&](const pugi::xml_node& loc) {
+        for (const char* attr : {"file", "declfile", "bodyfile"})
+        {
+            const char* raw = loc.attribute(attr).value();
+            if (raw && *raw && touchedCanonical.count(canonicalLoc(raw)))
+                return true;
+        }
+        return false;
+    };
+    auto absorbLocation = [&](const pugi::xml_node& loc) {
+        for (const char* attr : {"file", "declfile", "bodyfile"})
+        {
+            const char* raw = loc.attribute(attr).value();
+            if (raw && *raw)
+            {
+                const auto p = canonicalLoc(raw);
+                touchedCanonical.insert(p);
+                if (fs::is_regular_file(p))
+                    changedSet.insert(p);
+            }
+        }
+    };
+
+    pugi::xml_document baseIndex;
+    baseIndex.load_file(indexXml.c_str());
+    auto baseRoot = baseIndex.child("doxygenindex");
+
+    for (auto comp : baseRoot.children("compound"))
+    {
+        const std::string ref = comp.attribute("refid").value();
+        const auto compFile = xmlDir / (ref + ".xml");
+        pugi::xml_document doc;
+        if (!fs::is_regular_file(compFile) || !doc.load_file(compFile.c_str()))
+            continue;
+        auto cdef = doc.child("doxygen").child("compounddef");
+        if (std::string_view(comp.attribute("kind").value()) == "namespace")
+        {
+            for (auto sec : cdef.children("sectiondef"))
+                for (auto m : sec.children("memberdef"))
+                    if (isTouchedLocation(m.child("location")))
+                        absorbLocation(m.child("location"));
+        }
+        else if (isTouchedLocation(cdef.child("location")))
+        {
+            absorbLocation(cdef.child("location"));
+            for (auto sec : cdef.children("sectiondef"))
+                for (auto m : sec.children("memberdef"))
+                    absorbLocation(m.child("location"));
+        }
+    }
+
+    const std::vector<fs::path> changed(changedSet.begin(), changedSet.end());
+    const auto deltaDir = WorkDirectory / "index-delta";
+    fs::remove_all(deltaDir);
+    if (!changed.empty())
+        RunDoxygen(deltaDir, false, false, {}, changed);
+
+    std::vector<pugi::xml_node> compoundsToRemove;
+    for (auto comp : baseRoot.children("compound"))
+    {
+        const std::string ref = comp.attribute("refid").value();
+        const std::string kind = comp.attribute("kind").value();
+        const auto compFile = xmlDir / (ref + ".xml");
+        if (!fs::is_regular_file(compFile))
+            continue;
+        pugi::xml_document doc;
+        if (!doc.load_file(compFile.c_str()))
+            continue;
+        auto cdef = doc.child("doxygen").child("compounddef");
+        if (kind == "namespace")
+        {
+            std::set<std::string> droppedIds;
+            for (auto sec : cdef.children("sectiondef"))
+            {
+                std::vector<pugi::xml_node> dead;
+                for (auto m : sec.children("memberdef"))
+                    if (isTouchedLocation(m.child("location")))
+                    {
+                        droppedIds.insert(m.attribute("id").value());
+                        dead.push_back(m);
+                    }
+                for (auto m : dead)
+                    sec.remove_child(m);
+            }
+            if (!droppedIds.empty())
+            {
+                doc.save_file(compFile.c_str());
+                std::vector<pugi::xml_node> deadMembers;
+                for (auto m : comp.children("member"))
+                    if (droppedIds.count(m.attribute("refid").value()))
+                        deadMembers.push_back(m);
+                for (auto m : deadMembers)
+                    comp.remove_child(m);
+            }
+        }
+        else if (isTouchedLocation(cdef.child("location")))
+        {
+            compoundsToRemove.push_back(comp);
+        }
+    }
+    for (auto comp : compoundsToRemove)
+    {
+        const std::string ref = comp.attribute("refid").value();
+        std::error_code ec;
+        fs::remove(xmlDir / (ref + ".xml"), ec);
+        baseRoot.remove_child(comp);
+    }
+
+    if (!changed.empty())
+    {
+        const auto deltaXmlDir = deltaDir / "xml";
+        pugi::xml_document deltaIndex;
+        deltaIndex.load_file((deltaXmlDir / "index.xml").c_str());
+        for (auto comp : deltaIndex.child("doxygenindex").children("compound"))
+        {
+            const std::string ref = comp.attribute("refid").value();
+            const std::string kind = comp.attribute("kind").value();
+            const auto srcFile = deltaXmlDir / (ref + ".xml");
+            const auto dstFile = xmlDir / (ref + ".xml");
+            pugi::xml_node existing;
+            for (auto candidate : baseRoot.children("compound"))
+                if (std::string_view(candidate.attribute("refid").value()) == ref)
+                {
+                    existing = candidate;
+                    break;
+                }
+            if (kind == "namespace" && existing && fs::is_regular_file(dstFile))
+            {
+                std::set<std::string> existingMemberRefs;
+                for (auto m : existing.children("member"))
+                    existingMemberRefs.insert(m.attribute("refid").value());
+                for (auto m : comp.children("member"))
+                    if (existingMemberRefs.insert(m.attribute("refid").value()).second)
+                        existing.append_copy(m);
+                pugi::xml_document dstDoc, srcDoc;
+                dstDoc.load_file(dstFile.c_str());
+                srcDoc.load_file(srcFile.c_str());
+                auto dstCdef = dstDoc.child("doxygen").child("compounddef");
+                for (auto srcSec : srcDoc.child("doxygen").child("compounddef").children("sectiondef"))
+                {
+                    const std::string secKind = srcSec.attribute("kind").value();
+                    pugi::xml_node dstSec;
+                    for (auto candidate : dstCdef.children("sectiondef"))
+                        if (std::string_view(candidate.attribute("kind").value()) == secKind)
+                        {
+                            dstSec = candidate;
+                            break;
+                        }
+                    if (!dstSec)
+                    {
+                        dstSec = dstCdef.append_child("sectiondef");
+                        dstSec.append_attribute("kind") = secKind.c_str();
+                    }
+                    for (auto m : srcSec.children("memberdef"))
+                        dstSec.append_copy(m);
+                }
+                dstDoc.save_file(dstFile.c_str());
+            }
+            else
+            {
+                if (fs::is_regular_file(srcFile))
+                    fs::copy_file(srcFile, dstFile, fs::copy_options::overwrite_existing);
+                if (existing)
+                    baseRoot.remove_child(existing);
+                baseRoot.append_copy(comp);
+            }
+        }
+    }
+    baseIndex.save_file(indexXml.c_str());
+    fs::remove_all(deltaDir);
+    saveManifest();
+    return xmlDir;
 }
 
 fs::path NativeProject::IndexDeclaration(const std::string& declaration) const

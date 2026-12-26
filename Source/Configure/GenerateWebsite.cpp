@@ -32,6 +32,8 @@ using nlohmann::json;
 
 void Write(const fs::path& path, std::string_view text)
 {
+    if (fs::is_regular_file(path) && ReadBytes(path) == text)
+        return;
     fs::create_directories(path.parent_path());
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
     output.exceptions(std::ios::badbit | std::ios::failbit);
@@ -1398,6 +1400,7 @@ nlohmann::json GenerateWebsiteJson(const std::string& audience, bool publish)
                 {"languages", codes}, {"source_only", true}, {"publication", "local"}};
     const auto audiences = audience == "both" ? std::vector<std::string>{"user", "developer"} :
         std::vector<std::string>{audience};
+    const auto defines = config.value("defines", std::vector<std::string>{});
     for (const auto& view : audiences)
     {
         const bool publicView = view == "user";
@@ -1408,11 +1411,244 @@ nlohmann::json GenerateWebsiteJson(const std::string& audience, bool publish)
         fs::path index;
         if (!selected.empty())
         {
-            const auto directory = project.Scratch() / (view + "-website");
-            fs::remove_all(directory);
-            project.RunDoxygen(directory, true, publicView, {}, {selected.begin(), selected.end()},
-                               config.value("defines", std::vector<std::string>{}));
-            index = directory / "xml";
+            const auto cacheDir = project.Root / "Saved/Documentation/.mcp-cache" / ("website-" + view);
+            const auto xmlDir = cacheDir / "xml";
+            const auto htmlDir = cacheDir / "html";
+            const auto indexXml = xmlDir / "index.xml";
+            const auto manifestPath = cacheDir / "manifest.json";
+
+            json currentFiles = json::object();
+            for (const auto& file : selected)
+            {
+                const auto rel = file.lexically_relative(project.Root).generic_u8string();
+                currentFiles[rel] = {
+                    {"size", static_cast<std::uint64_t>(fs::file_size(file))},
+                    {"mtime", static_cast<std::int64_t>(fs::last_write_time(file).time_since_epoch().count())}
+                };
+            }
+            json prevManifest = json::object();
+            if (fs::is_regular_file(manifestPath))
+                prevManifest = json::parse(ReadBytes(manifestPath));
+            const auto prevFiles = prevManifest.value("files", json::object());
+            const bool configMatches = prevManifest.value("defines", std::vector<std::string>{}) == defines &&
+                prevManifest.value("public_view", !publicView) == publicView;
+
+            std::vector<fs::path> changed;
+            std::set<fs::path> touchedCanonical;
+            for (const auto& [rel, meta] : currentFiles.items())
+            {
+                if (!prevFiles.contains(rel) || prevFiles[rel] != meta)
+                {
+                    const auto full = project.Resolve(fs::u8path(rel));
+                    changed.push_back(full);
+                    touchedCanonical.insert(full);
+                }
+            }
+            bool hasRemoved = false;
+            for (const auto& [rel, meta] : prevFiles.items())
+            {
+                if (!currentFiles.contains(rel))
+                {
+                    hasRemoved = true;
+                    std::error_code ec;
+                    touchedCanonical.insert(fs::weakly_canonical(project.Root / fs::u8path(rel), ec));
+                }
+            }
+
+            auto saveManifest = [&]() {
+                Write(manifestPath, json{{"files", currentFiles}, {"defines", defines}, {"public_view", publicView}}.dump());
+            };
+
+            if (!fs::is_regular_file(indexXml) || !configMatches)
+            {
+                fs::remove_all(cacheDir);
+                project.RunDoxygen(cacheDir, true, publicView, {}, {selected.begin(), selected.end()}, defines);
+                saveManifest();
+            }
+            else if (!changed.empty() || hasRemoved)
+            {
+                const auto deltaDir = project.Scratch() / (view + "-website-delta");
+                fs::remove_all(deltaDir);
+                if (!changed.empty())
+                    project.RunDoxygen(deltaDir, true, publicView, {}, changed, defines);
+
+                auto isTouchedLocation = [&](const pugi::xml_node& loc) {
+                    for (const char* attr : {"file", "declfile", "bodyfile"})
+                    {
+                        const char* raw = loc.attribute(attr).value();
+                        if (raw && *raw)
+                        {
+                            std::error_code ec;
+                            const auto p = fs::weakly_canonical(fs::u8path(raw).is_absolute() ? fs::u8path(raw) : project.Root / fs::u8path(raw), ec);
+                            if (touchedCanonical.count(p))
+                                return true;
+                        }
+                    }
+                    return false;
+                };
+
+                pugi::xml_document baseIndex;
+                baseIndex.load_file(indexXml.c_str());
+                auto baseRoot = baseIndex.child("doxygenindex");
+
+                std::vector<pugi::xml_node> compoundsToRemove;
+                for (auto comp : baseRoot.children("compound"))
+                {
+                    const std::string ref = comp.attribute("refid").value();
+                    const std::string kind = comp.attribute("kind").value();
+                    const auto compFile = xmlDir / (ref + ".xml");
+                    pugi::xml_document doc;
+                    if (!fs::is_regular_file(compFile) || !doc.load_file(compFile.c_str()))
+                        continue;
+                    auto cdef = doc.child("doxygen").child("compounddef");
+                    if (kind == "namespace")
+                    {
+                        std::set<std::string> droppedIds;
+                        for (auto sec : cdef.children("sectiondef"))
+                        {
+                            std::vector<pugi::xml_node> dead;
+                            for (auto m : sec.children("memberdef"))
+                                if (isTouchedLocation(m.child("location")))
+                                {
+                                    droppedIds.insert(m.attribute("id").value());
+                                    dead.push_back(m);
+                                }
+                            for (auto m : dead)
+                                sec.remove_child(m);
+                        }
+                        if (!droppedIds.empty())
+                        {
+                            doc.save_file(compFile.c_str());
+                            std::vector<pugi::xml_node> deadMembers;
+                            for (auto m : comp.children("member"))
+                                if (droppedIds.count(m.attribute("refid").value()))
+                                    deadMembers.push_back(m);
+                            for (auto m : deadMembers)
+                                comp.remove_child(m);
+                            const auto htmlFile = htmlDir / (ref + ".html");
+                            pugi::xml_document htmlDoc;
+                            if (fs::is_regular_file(htmlFile) && htmlDoc.load_file(htmlFile.c_str(), pugi::parse_default | pugi::parse_ws_pcdata))
+                            {
+                                for (const auto& id : droppedIds)
+                                {
+                                    const auto split = id.rfind("_1");
+                                    if (split == std::string::npos)
+                                        continue;
+                                    const auto anchor = htmlDoc.select_node(("//a[@id='" + id.substr(split + 2) + "']").c_str()).node();
+                                    if (!anchor)
+                                        continue;
+                                    const auto item = anchor.select_node("following-sibling::div[@class='memitem'][1]").node();
+                                    if (item)
+                                        item.parent().remove_child(item);
+                                    anchor.parent().remove_child(anchor);
+                                }
+                                htmlDoc.save_file(htmlFile.c_str(), "", pugi::format_raw | pugi::format_no_empty_element_tags);
+                            }
+                        }
+                    }
+                    else if (isTouchedLocation(cdef.child("location")))
+                        compoundsToRemove.push_back(comp);
+                }
+                for (auto comp : compoundsToRemove)
+                {
+                    const std::string ref = comp.attribute("refid").value();
+                    std::error_code ec;
+                    fs::remove(xmlDir / (ref + ".xml"), ec);
+                    fs::remove(htmlDir / (ref == "indexpage" ? "index.html" : ref + ".html"), ec);
+                    baseRoot.remove_child(comp);
+                }
+
+                if (!changed.empty())
+                {
+                    const auto deltaXmlDir = deltaDir / "xml";
+                    const auto deltaHtmlDir = deltaDir / "html";
+                    pugi::xml_document deltaIndex;
+                    deltaIndex.load_file((deltaXmlDir / "index.xml").c_str());
+                    for (auto comp : deltaIndex.child("doxygenindex").children("compound"))
+                    {
+                        const std::string ref = comp.attribute("refid").value();
+                        const std::string kind = comp.attribute("kind").value();
+                        const auto srcFile = deltaXmlDir / (ref + ".xml");
+                        const auto dstFile = xmlDir / (ref + ".xml");
+                        const auto htmlName = ref == "indexpage" ? std::string("index.html") : ref + ".html";
+                        const auto srcHtml = deltaHtmlDir / htmlName;
+                        const auto dstHtml = htmlDir / htmlName;
+                        pugi::xml_node existing;
+                        for (auto candidate : baseRoot.children("compound"))
+                            if (std::string_view(candidate.attribute("refid").value()) == ref)
+                            {
+                                existing = candidate;
+                                break;
+                            }
+                        if (kind == "namespace" && existing && fs::is_regular_file(dstFile))
+                        {
+                            std::set<std::string> existingMemberRefs;
+                            for (auto m : existing.children("member"))
+                                existingMemberRefs.insert(m.attribute("refid").value());
+                            for (auto m : comp.children("member"))
+                                if (existingMemberRefs.insert(m.attribute("refid").value()).second)
+                                    existing.append_copy(m);
+                            pugi::xml_document dstDoc, srcDoc;
+                            dstDoc.load_file(dstFile.c_str());
+                            srcDoc.load_file(srcFile.c_str());
+                            auto dstCdef = dstDoc.child("doxygen").child("compounddef");
+                            for (auto srcSec : srcDoc.child("doxygen").child("compounddef").children("sectiondef"))
+                            {
+                                const std::string secKind = srcSec.attribute("kind").value();
+                                pugi::xml_node dstSec;
+                                for (auto candidate : dstCdef.children("sectiondef"))
+                                    if (std::string_view(candidate.attribute("kind").value()) == secKind)
+                                    {
+                                        dstSec = candidate;
+                                        break;
+                                    }
+                                if (!dstSec)
+                                {
+                                    dstSec = dstCdef.append_child("sectiondef");
+                                    dstSec.append_attribute("kind") = secKind.c_str();
+                                }
+                                for (auto m : srcSec.children("memberdef"))
+                                    dstSec.append_copy(m);
+                            }
+                            dstDoc.save_file(dstFile.c_str());
+                            pugi::xml_document dstHtmlDoc, srcHtmlDoc;
+                            if (fs::is_regular_file(srcHtml) && fs::is_regular_file(dstHtml) &&
+                                dstHtmlDoc.load_file(dstHtml.c_str(), pugi::parse_default | pugi::parse_ws_pcdata) &&
+                                srcHtmlDoc.load_file(srcHtml.c_str(), pugi::parse_default | pugi::parse_ws_pcdata))
+                            {
+                                auto dstContents = dstHtmlDoc.select_node("//div[@class='contents']").node();
+                                if (dstContents)
+                                {
+                                    for (const auto& match : srcHtmlDoc.select_nodes("//a[@id]"))
+                                    {
+                                        const auto anchor = match.node();
+                                        const auto item = anchor.select_node("following-sibling::div[@class='memitem'][1]").node();
+                                        if (!item)
+                                            continue;
+                                        dstContents.append_copy(anchor);
+                                        dstContents.append_copy(item);
+                                    }
+                                    dstHtmlDoc.save_file(dstHtml.c_str(), "", pugi::format_raw | pugi::format_no_empty_element_tags);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            if (fs::is_regular_file(srcFile))
+                                fs::copy_file(srcFile, dstFile, fs::copy_options::overwrite_existing);
+                            if (fs::is_regular_file(srcHtml))
+                                fs::copy_file(srcHtml, dstHtml, fs::copy_options::overwrite_existing);
+                            if (existing)
+                                baseRoot.remove_child(existing);
+                            baseRoot.append_copy(comp);
+                        }
+                    }
+                }
+                baseIndex.save_file(indexXml.c_str());
+                fs::remove_all(deltaDir);
+                saveManifest();
+            }
+            index = xmlDir;
         }
         const auto website = ReadIndex(project, index, std::move(groups), publicView,
                                        config.contains("groups") || config.contains("user_inputs"));
