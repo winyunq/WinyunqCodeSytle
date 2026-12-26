@@ -295,7 +295,7 @@ private:
             return {{"status", "ambiguous"}, {"candidates", Candidates(matches)}};
         const auto& symbol = matches.front();
         if (view == "definition" || view == "code")
-            return {{"content", TextContent(ReadDefinition(symbol).Code)}};
+            return {{"content", TextContent(CompactSource(ReadDefinition(symbol).Code))}};
         if (view == "declaration")
             return {{"content", TextContent(CompactSource(ReadDeclaration(symbol)))}};
         if (view == "overview")

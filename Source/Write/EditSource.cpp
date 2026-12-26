@@ -2,6 +2,7 @@
 #include "Internal/Core.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cctype>
 #include <cstddef>
 #include <fstream>
@@ -375,16 +376,84 @@ std::vector<SourceChange> SourceChanges(const SourceEdit& edit)
     return result;
 }
 
+namespace
+{
+fs::path FindExecutableInPath(const char* name)
+{
+    std::error_code ec;
+    const char* pathEnv = std::getenv("PATH");
+    if (!pathEnv)
+        return {};
+    const std::string paths(pathEnv);
+#ifdef _WIN32
+    constexpr char sep = ';';
+#else
+    constexpr char sep = ':';
+#endif
+    std::size_t start = 0;
+    while (start <= paths.size())
+    {
+        const auto end = paths.find(sep, start);
+        const auto dir = paths.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        if (!dir.empty())
+        {
+            const auto candidate = fs::u8path(dir) / name;
+            if (fs::is_regular_file(candidate, ec))
+                return fs::canonical(candidate, ec);
+        }
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    return {};
+}
+}
+
 SourceEdit EditSource(const fs::path& path, std::string_view oldCode, std::string_view newCode)
 {
     const auto& project = ActiveProject();
     const auto target = project.Resolve(path);
     auto before = ReadBytes(target);
-    const auto offset = before.find(oldCode);
-    if (oldCode.empty() || offset == std::string::npos || before.find(oldCode, offset + 1) != std::string::npos)
-        throw std::runtime_error("The old C++ fragment must match exactly once.");
+    std::size_t matchStart = before.find(oldCode);
+    std::size_t matchLen = oldCode.size();
+    const bool exactUnique = !oldCode.empty() && matchStart != std::string::npos &&
+                             before.find(oldCode, matchStart + 1) == std::string::npos;
+    if (!exactUnique)
+    {
+        const auto fileTokens = SourceTokens(before);
+        const auto queryTokens = SourceTokens(oldCode);
+        std::size_t hits = 0;
+        if (!queryTokens.empty() && queryTokens.size() <= fileTokens.size())
+        {
+            for (std::size_t i = 0; i + queryTokens.size() <= fileTokens.size(); ++i)
+            {
+                bool equal = true;
+                for (std::size_t j = 0; j < queryTokens.size(); ++j)
+                {
+                    if (fileTokens[i + j].Kind != queryTokens[j].Kind ||
+                        fileTokens[i + j].Text != queryTokens[j].Text)
+                    {
+                        equal = false;
+                        break;
+                    }
+                }
+                if (equal)
+                {
+                    ++hits;
+                    if (hits > 1)
+                        break;
+                    const auto& first = fileTokens[i].Text;
+                    const auto& last = fileTokens[i + queryTokens.size() - 1].Text;
+                    matchStart = static_cast<std::size_t>(first.data() - before.data());
+                    matchLen = static_cast<std::size_t>((last.data() + last.size()) - first.data());
+                }
+            }
+        }
+        if (hits != 1)
+            throw std::runtime_error("The old C++ fragment must match exactly once.");
+    }
     auto after = before;
-    after.replace(offset, oldCode.size(), newCode);
+    after.replace(matchStart, matchLen, newCode);
     return {target, std::move(before), std::move(after)};
 }
 
@@ -406,6 +475,19 @@ void ApplySourceEdit(const SourceEdit& edit, const std::string& plan)
         output.exceptions(std::ios::badbit | std::ios::failbit);
         output.write(edit.After.data(), static_cast<std::streamsize>(edit.After.size()));
         output.close();
+        static const fs::path clangFormat = FindExecutableInPath(
+#ifdef _WIN32
+            "clang-format.exe"
+#else
+            "clang-format"
+#endif
+        );
+        if (!clangFormat.empty())
+        {
+            const auto log = project.Scratch() / ("format-" + plan + ".log");
+            RunTool(clangFormat, {"-i", "--assume-filename=" + path.generic_u8string(), temporary.generic_u8string()},
+                    project.Root, log);
+        }
         if (!edit.Create)
             fs::permissions(temporary, fs::status(path).permissions());
         if (project.Resolve(path) != path || !targetUnchanged())
