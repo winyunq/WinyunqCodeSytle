@@ -83,8 +83,16 @@ struct SymbolDeletion
     std::vector<DeleteReference> References;
 };
 
+enum class SymbolDomain
+{
+    Any,
+    Type,
+    Function,
+    Definition
+};
+
 // Read internal helpers
-std::vector<Symbol> FindSymbols(std::string_view name);
+std::vector<Symbol> FindSymbols(std::string_view name, SymbolDomain domain = SymbolDomain::Any);
 Symbol SelectSymbol(std::string_view name);
 std::optional<Symbol> FindFileSymbol(std::string_view target);
 Symbol SelectDocumentTarget(std::string_view target);

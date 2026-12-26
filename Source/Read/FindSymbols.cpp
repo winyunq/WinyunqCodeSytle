@@ -33,11 +33,14 @@ std::string ShortName(std::string_view name)
 }
 }
 
-std::vector<Symbol> FindSymbols(std::string_view name)
+std::vector<Symbol> FindSymbols(std::string_view name, SymbolDomain domain)
 {
     const auto& index = ActiveIndex();
     const auto listing = Load(index / "index.xml");
     const auto shortName = ShortName(name.substr(0, name.find('(')));
+    const bool scanCompounds = domain == SymbolDomain::Any || domain == SymbolDomain::Type;
+    const bool scanMembers = domain != SymbolDomain::Type;
+    const bool functionsOnly = domain == SymbolDomain::Function || domain == SymbolDomain::Definition;
     const auto matchesQualified = [](std::string_view full, std::string_view query) {
         if (full == query)
             return true;
@@ -52,10 +55,25 @@ std::vector<Symbol> FindSymbols(std::string_view name)
         const std::string ref = compound.attribute("refid").value();
         const std::string compoundName = compound.child_value("name");
         const auto kind = std::string_view(compound.attribute("kind").value());
-        const bool matchCompound = kind != "file" && kind != "dir" && (name == ref || ShortName(compoundName) == shortName);
+        const bool allowedCompound = domain == SymbolDomain::Type
+            ? (kind == "class" || kind == "struct")
+            : (kind != "file" && kind != "dir");
+        const bool matchCompound = scanCompounds && allowedCompound &&
+            (name == ref || ShortName(compoundName) == shortName);
         bool matchMember = false;
-        for (auto member : compound.children("member"))
-            matchMember |= shortName == member.child_value("name") || name == member.attribute("refid").value();
+        if (scanMembers)
+        {
+            for (auto member : compound.children("member"))
+            {
+                if (functionsOnly && std::string_view(member.attribute("kind").value()) != "function")
+                    continue;
+                if (shortName == member.child_value("name") || name == member.attribute("refid").value())
+                {
+                    matchMember = true;
+                    break;
+                }
+            }
+        }
         if (!matchCompound && !matchMember)
             continue;
         const auto document = Load(index / (ref + ".xml"));
@@ -67,6 +85,11 @@ std::vector<Symbol> FindSymbols(std::string_view name)
         for (auto section : definition.children("sectiondef"))
             for (auto node : section.children("memberdef"))
             {
+                const std::string_view memberKind = node.attribute("kind").value();
+                if (functionsOnly && memberKind != "function")
+                    continue;
+                if (domain == SymbolDomain::Definition && node.child("location").attribute("bodystart").as_uint() == 0)
+                    continue;
                 const std::string id = node.attribute("id").value();
                 const std::string local = node.child_value("name");
                 if (shortName != local && name != id)
@@ -76,7 +99,7 @@ std::vector<Symbol> FindSymbols(std::string_view name)
                     qualified = (kind == "file" ? "" : compoundName + "::") + local;
                 const auto signature = qualified + Text(node.child("argsstring"));
                 if ((name == id || name == local || matchesQualified(qualified, name) || matchesQualified(signature, name)) && ids.insert(id).second)
-                    results.push_back({id, qualified, node.attribute("kind").value(), signature, document, node});
+                    results.push_back({id, qualified, std::string(memberKind), signature, document, node});
             }
     }
     return results;
