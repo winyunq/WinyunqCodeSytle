@@ -107,18 +107,6 @@ std::string Trim(std::string_view text)
     return std::string(text.substr(first, last - first + 1));
 }
 
-std::string ValidateText(const std::string& input, bool block)
-{
-    if (input.find('\0') != std::string::npos)
-        throw std::runtime_error("Provide a non-empty documentation field.");
-    auto value = Trim(input);
-    if (value.empty())
-        throw std::runtime_error("Provide a non-empty documentation field.");
-    if (block && value.find("*/") != std::string::npos)
-        throw std::runtime_error("Documentation cannot contain a comment terminator.");
-    return value;
-}
-
 struct DocEntry
 {
     std::string Command;
@@ -330,6 +318,43 @@ SourceEdit EditDocumentation(const SourceLocation& location, const Symbol& symbo
             }
         }
     }
+
+    std::vector<std::string> paramOrder;
+    for (auto param : symbol.Node.children("param"))
+    {
+        const std::string declName = param.child_value("declname");
+        const std::string defName = param.child_value("defname");
+        const auto& paramName = !declName.empty() ? declName : defName;
+        if (!paramName.empty())
+            paramOrder.push_back(paramName);
+    }
+    auto rank = [](const std::string& cmd) -> int {
+        if (cmd == "file") return 0;
+        if (cmd == "brief") return 1;
+        if (cmd == "details") return 2;
+        if (cmd == "param") return 3;
+        if (cmd == "tparam") return 4;
+        if (cmd == "pre") return 5;
+        if (cmd == "post") return 6;
+        if (cmd == "return" || cmd == "returns") return 7;
+        if (cmd == "warning") return 8;
+        if (cmd == "note") return 9;
+        if (cmd == "see") return 10;
+        return 11;
+    };
+    auto paramRank = [&](const std::string& key) -> std::size_t {
+        const auto it = std::find(paramOrder.begin(), paramOrder.end(), key);
+        return it == paramOrder.end() ? paramOrder.size() : static_cast<std::size_t>(it - paramOrder.begin());
+    };
+    std::stable_sort(entries.begin(), entries.end(), [&](const DocEntry& a, const DocEntry& b) {
+        const int ra = rank(a.Command);
+        const int rb = rank(b.Command);
+        if (ra != rb)
+            return ra < rb;
+        if (a.Command == "param" && b.Command == "param")
+            return paramRank(a.Key) < paramRank(b.Key);
+        return false;
+    });
 
     auto after = before;
     after.replace(start, end - start, RenderEntries(entries, indentation, block, newline));

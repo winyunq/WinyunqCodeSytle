@@ -295,7 +295,7 @@ private:
             return {{"status", "ambiguous"}, {"candidates", Candidates(matches)}};
         const auto& symbol = matches.front();
         if (view == "definition" || view == "code")
-            return {{"content", TextContent(CompactSource(ReadDefinition(symbol).Code))}};
+            return {{"content", TextContent(ReadDefinition(symbol).Code)}};
         if (view == "declaration")
             return {{"content", TextContent(CompactSource(ReadDeclaration(symbol)))}};
         if (view == "overview")
@@ -323,41 +323,25 @@ private:
 
     json Edit(const json& args, bool deleting)
     {
-        if (deleting)
-        {
-            const auto action = args.value("action", "preview");
-            if (action == "apply")
-            {
-                if (args.size() != 2 || !Pending || Pending->Id != args.value("plan", ""))
-                    throw std::runtime_error("Provide only the matching plan from this session.");
-                if (Pending->Approval && (ApprovalDirectory.empty() ||
-                    !fs::is_regular_file(ApprovalDirectory / (Pending->Id + ".approved"))))
-                    throw std::runtime_error("Local approval is required for this deletion plan.");
-                auto result = CommitEdits(Pending->Edits, Pending->Id);
-                Pending.reset();
-                return result;
-            }
-            if (action != "preview")
-                throw std::runtime_error("Expected preview or apply.");
-            Pending.reset();
-            PendingSymbols.reset();
-        }
         const bool parameterComments = deleting && args.contains("fields");
         const std::string inferredKind = args.contains("fields") ? "comment"
             : args.contains("signature") ? "signature"
             : args.contains("declaration") ? "member"
             : args.contains("new_name") ? "rename"
+            : (!deleting && args.contains("path") && args.contains("old_code") && args.contains("body")) ? "source"
             : "code";
         const auto kind = args.value("kind", inferredKind);
-        if (deleting && kind != "comment" && args.value("reason", "").empty())
-            throw std::runtime_error("Provide a reason for the deletion preview.");
-        if (parameterComments && kind != "comment")
-            throw std::runtime_error("Parameter annotations belong to the comment edit.");
         const auto id = Identifier();
         std::vector<SourceEdit> edits;
         std::vector<SourceEdit> withdraw;
         json review;
-        if (!deleting && kind == "source_file")
+        if (!deleting && kind == "source")
+        {
+            const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
+            Authorize(path);
+            edits.push_back(EditSource(path, args.at("old_code").get<std::string>(), args.at("body").get<std::string>()));
+        }
+        else if (!deleting && kind == "source_file")
         {
             if (args.size() != 3)
                 throw std::runtime_error("Provide only kind, path and body to create C++ source.");
@@ -508,17 +492,7 @@ private:
         }
         if (!changed)
             return {{"status", "unchanged"}};
-        json result;
-        if (deleting)
-        {
-            const bool approval = kind != "comment";
-            Pending = PendingEdit{id, approval, std::move(edits)};
-            result = {{"status", "preview"}, {"plan", id}, {"approval_required", approval}};
-        }
-        else
-        {
-            result = CommitEdits(edits, id);
-        }
+        json result = CommitEdits(edits, id);
         result["content"] = std::move(content);
         result["diff"] = std::move(diff);
         return result;
@@ -566,43 +540,57 @@ private:
         return {{"status", "referenced"}, {"remaining_references", std::move(references)}};
     }
 
+    json StagedResponse(const std::vector<Symbol>& symbols, const SymbolDeletion& deletion)
+    {
+        auto staged = json::array();
+        for (const auto& symbol : symbols)
+            staged.push_back(symbol.Name);
+        auto response = RemainingReferences(deletion);
+        response["status"] = "staged";
+        response["staged"] = std::move(staged);
+        return response;
+    }
+
     json DeleteSymbols(const json& args)
     {
         const auto action = args.value("action", "");
-        if (action == "apply")
+        if (action == "reset")
         {
-            if (!PendingSymbols || args.value("plan", "") != PendingSymbols->Id || args.size() != 2)
-                throw std::runtime_error("Provide only the matching deletion plan from this session.");
-            SetActiveIndex(Project->Index());
-            std::vector<Symbol> current;
+            Pending.reset();
+            PendingSymbols.reset();
+            return {{"status", "reset"}};
+        }
+        SetActiveIndex(Project->Index());
+        std::vector<Symbol> symbols;
+        if (PendingSymbols)
+        {
             for (const auto& previous : PendingSymbols->Symbols)
             {
                 auto matches = FindSymbols(previous.Id);
-                if (matches.size() != 1)
-                    throw std::runtime_error("The indexed symbol changed. Preview the deletion again.");
-                current.push_back(std::move(matches.front()));
+                if (!matches.empty())
+                    symbols.push_back(std::move(matches.front()));
             }
-            const auto deletion = PreviewSymbolDeletion(current);
+        }
+        if (action == "commit" || action == "push" || action == "apply")
+        {
+            if (symbols.empty())
+                return {{"status", "unchanged"}};
+            auto deletion = PreviewSymbolDeletion(symbols);
             if (!deletion.References.empty())
-                return RemainingReferences(deletion);
-            auto result = CommitEdits(PendingSymbols->Deletion.Edits, PendingSymbols->Id);
+            {
+                PendingSymbols = PendingDeletion{Identifier(), symbols, deletion};
+                return StagedResponse(symbols, deletion);
+            }
+            auto result = CommitEdits(deletion.Edits, Identifier());
             PendingSymbols.reset();
             return result;
         }
-        if (action != "" && action != "preview")
-            throw std::runtime_error("Expected preview or apply.");
-        Pending.reset();
-        PendingSymbols.reset();
         const auto targets = args.value("targets", json::array({args}));
-        if (targets.empty() || !targets.is_array())
-            throw std::runtime_error("Provide at least one symbol.");
-        std::vector<Symbol> symbols;
-        SetActiveIndex(Project->Index());
         for (const auto& target : targets)
         {
             const auto name = target.value("target", target.value("name", ""));
             if (name.empty())
-                throw std::runtime_error("Provide the name or ID of each symbol to delete.");
+                continue;
             const auto path = target.value("path", "");
             auto matches = FindSymbols(name);
             if (!path.empty())
@@ -636,20 +624,22 @@ private:
         }
         auto deletion = PreviewSymbolDeletion(symbols);
         if (!deletion.References.empty())
-            return RemainingReferences(deletion);
-        PendingDeletion plan{Identifier(), std::move(symbols), std::move(deletion)};
-        if (action.empty())
-            return CommitEdits(plan.Deletion.Edits, plan.Id);
-        PendingSymbols = std::move(plan);
-        return {{"status", "preview"}, {"plan", PendingSymbols->Id}, {"remaining_references", json::array()}};
+        {
+            PendingSymbols = PendingDeletion{Identifier(), symbols, deletion};
+            return StagedResponse(symbols, deletion);
+        }
+        auto result = CommitEdits(deletion.Edits, Identifier());
+        PendingSymbols.reset();
+        return result;
     }
 
     json Call(const std::string& name, const json& args)
     {
         if (name == "Read")
             return Read(args);
+        const auto deleteAction = args.value("action", "");
         if (name == "Delete" && (args.contains("targets") || args.value("kind", "") == "symbol" ||
-            (args.value("action", "") == "apply" && PendingSymbols) ||
+            deleteAction == "commit" || deleteAction == "push" || deleteAction == "reset" || deleteAction == "apply" ||
             ((args.contains("name") || args.contains("target")) && !args.contains("old_code") && !args.contains("fields") &&
                 args.value("kind", "code") == "code")))
             return DeleteSymbols(args);

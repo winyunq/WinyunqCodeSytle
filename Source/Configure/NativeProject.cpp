@@ -406,6 +406,9 @@ void NativeProject::RunDoxygen(const fs::path& output, bool html, bool publicHea
     stream << "\nOUTPUT_DIRECTORY = " << QuotePath(output) << '\n'
            << "RECURSIVE = YES\nEXCLUDE_SYMLINKS = YES\nEXTRACT_ALL = YES\nQUIET = YES\nWARN_IF_UNDOCUMENTED = NO\n"
            << "EXTRACT_PRIVATE = " << (publicHeadersOnly ? "NO" : "YES") << '\n'
+           << "EXTRACT_STATIC = " << (publicHeadersOnly ? "NO" : "YES") << '\n'
+           << "EXTRACT_ANON_NSPACES = " << (publicHeadersOnly ? "NO" : "YES") << '\n'
+           << "EXTRACT_LOCAL_CLASSES = " << (publicHeadersOnly ? "NO" : "YES") << '\n'
            << "FILE_PATTERNS = " << (publicHeadersOnly ? "*.h *.hpp *.hh *.hxx" : "*.h *.hpp *.hh *.hxx *.cpp *.cc *.cxx *.inl") << '\n'
            << "UNREAL_ENGINE_SUPPORT = YES\n"
            << "REFERENCES_RELATION = YES\nREFERENCED_BY_RELATION = YES\n"
