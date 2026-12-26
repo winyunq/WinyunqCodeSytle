@@ -1,7 +1,6 @@
 /**
  * @file
- * @brief 整体清除符号或头文件顶部的连续文档注释块。
- * @details 自动保留紧邻声明的反射宏等代码，避免删注释时误伤代码声明。
+ * @brief 清除 C++ 符号或头文件顶部的连续文档注释块。
 **/
 #pragma once
 
@@ -11,17 +10,14 @@
 namespace WinyunqCodeSytle
 {
 /**
- * @brief 整体清除指定 C++ 符号或头文件顶部的连续文档注释块并落盘。
- * @details 仅移除紧邻目标前的连续文档注释，保留紧邻声明的反射宏与代码本身。
- * @param symbol 目标符号名、限定名、签名、索引标识或头文件相对路径。
- * @post 目标前置的连续文档注释块被完全移除并落盘；原本无注释时文件保持不变。
- * @pre 已通过 SelectProject 选定有效的激活项目。
- * @pre symbol 非空且唯一匹配一个位于 Source/ 下的符号或头文件。
- * @pre 目标文件磁盘可写。
- * @return JSON 字符串，包含 status、files 与 diff。
+ * @brief 移除指定 C++ 符号或头文件顶部的连续文档注释块。
+ * @details 保留紧邻声明的反射宏与代码本体；目标原本无注释时保持文件不变。
+ * @param symbol 唯一命中目标的符号标识或 Source/ 下头文件相对路径。
+ * @pre 当前会话已激活项目，目标位于 Source/ 下。
+ * @post 目标前置连续文档注释块被移除并落盘。
+ * @return 含 status、files 与 diff 的 JSON 字符串。
  * @see EditDocumentation
  * @see ReadDocumentation
- * @warning 不可逆原地删除注释；目标不存在或存在歧义时直接中断，后果由调用方自行承担。
 **/
 std::string DeleteDocumentation(std::string_view symbol);
 }
