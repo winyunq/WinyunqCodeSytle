@@ -1,12 +1,12 @@
 {
   "audience": "user",
-  "index": "/home/runner/work/WinyunqCodeSytle/WinyunqCodeSytle/Saved/Documentation/Website/index.html",
+  "index": "/working_dir/c_db723df18880843a/WinyunqCodeSytle/Saved/Documentation/Website/index.html",
   "languages": [
     "zh-CN",
     "en"
   ],
-  "output": "/home/runner/work/WinyunqCodeSytle/WinyunqCodeSytle/Saved/Documentation/Website",
-  "path": "/home/runner/work/WinyunqCodeSytle/WinyunqCodeSytle/Saved/Documentation/Website/index.html",
+  "output": "/working_dir/c_db723df18880843a/WinyunqCodeSytle/Saved/Documentation/Website",
+  "path": "/working_dir/c_db723df18880843a/WinyunqCodeSytle/Saved/Documentation/Website/index.html",
   "publication": "local",
   "source_only": true,
   "status": "generated",
