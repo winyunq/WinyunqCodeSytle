@@ -30,7 +30,7 @@ json Tool(std::string name, std::string description, std::initializer_list<const
     if (name == "Write")
     {
         properties.erase("old_code");
-        properties["header"] = {{"type", "string"}, {"description", "Header to insert as #include (e.g. <vector> or Foo.h)."}};
+        properties["header"] = {{"type", "string"}, {"description", "Header name to #include into path (e.g. FindSymbols, Foo.h, or <vector>)."}};
         properties["fields"] = {{"type", "object"}, {"description", "Doxygen fields to add or update."}};
         properties["signature"] = {{"type", "object"}, {"description", "New name and/or parameter declarations."}};
         description = "Overwrite a semantic C++ target directly and return the applied diff. "
@@ -40,7 +40,6 @@ json Tool(std::string name, std::string description, std::initializer_list<const
     }
     if (name == "Delete")
     {
-        properties["header"] = {{"type", "string"}, {"description", "Header to remove from #include directives in path."}};
         properties["fields"] = {{"type", "object"}, {"description", "Parameter annotations to remove."}};
         properties["targets"] = {{"type", "array"}, {"items", {{"type", "object"},
             {"properties", {{"name", {{"type", "string"}}}, {"path", {{"type", "string"}}},
@@ -293,13 +292,28 @@ private:
             auto body = args.at("body").get<std::string>();
             edits.push_back({path, {}, std::move(body), true});
         }
-        else if (kind == "include")
+        else if (!deleting && kind == "include")
         {
             const auto path = Project->Resolve(fs::u8path(args.at("path").get<std::string>()));
             Authorize(path);
-            const auto header = args.at("header").get<std::string>();
-            const auto directive = (header.front() == '<' || header.front() == '"')
-                ? ("#include " + header) : ("#include \"" + header + "\"");
+            auto header = args.at("header").get<std::string>();
+            std::string directive;
+            if (header.front() == '<' || header.front() == '"')
+                directive = "#include " + header;
+            else
+            {
+                if (fs::u8path(header).extension().empty())
+                    header += ".h";
+                std::string resolved = header;
+                const auto sourceRoot = Project->Root / "Source";
+                for (const auto& entry : fs::recursive_directory_iterator(sourceRoot))
+                    if (entry.is_regular_file() && entry.path().filename().generic_u8string() == header)
+                    {
+                        resolved = entry.path().lexically_relative(sourceRoot).generic_u8string();
+                        break;
+                    }
+                directive = "#include \"" + resolved + "\"";
+            }
             const auto before = ReadBytes(path);
             std::vector<std::string> lines;
             std::size_t pos = 0;
@@ -319,13 +333,7 @@ private:
                 while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ' || line.back() == '\t')) line.remove_suffix(1);
                 return line;
             };
-            if (deleting)
-            {
-                lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const std::string& line) {
-                    return trimLine(line) == directive;
-                }), lines.end());
-            }
-            else if (std::none_of(lines.begin(), lines.end(), [&](const std::string& line) {
+            if (std::none_of(lines.begin(), lines.end(), [&](const std::string& line) {
                 return trimLine(line) == directive;
             }))
             {
